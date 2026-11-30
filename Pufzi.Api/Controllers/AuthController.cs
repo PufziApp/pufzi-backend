@@ -221,10 +221,14 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Închide sesiunea curentă și revocă refresh tokenul.
+    /// Închide sesiunea de autentificare curentă,
+    /// revocă refresh tokenurile asociate și dezactivează
+    /// dispozitivele pentru notificări push ale sesiunii.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting("auth-general")]
     [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout(
         [FromBody] RefreshTokenRequest request,
         CancellationToken cancellationToken)

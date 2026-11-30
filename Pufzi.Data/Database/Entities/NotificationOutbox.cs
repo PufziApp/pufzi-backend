@@ -1,5 +1,4 @@
-﻿
-namespace Pufzi.Data.Database.Entities;
+﻿namespace Pufzi.Data.Database.Entities;
 
 public class NotificationOutbox
 {
@@ -12,6 +11,14 @@ public class NotificationOutbox
     public DateTime AvailableAt { get; set; }
 
     public DateTime? ProcessedAt { get; set; }
+
+    public DateTime? SignalRProcessedAt { get; set; }
+
+    public DateTime? FailedAt { get; set; }
+
+    public Guid? LockId { get; set; }
+
+    public DateTime? LockedUntil { get; set; }
 
     public int AttemptCount { get; set; }
 

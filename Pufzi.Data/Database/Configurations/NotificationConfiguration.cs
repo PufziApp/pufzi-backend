@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Pufzi.Data.Database.Entities;
 
@@ -8,7 +7,8 @@ namespace Pufzi.Data.Database.Configurations;
 public class NotificationConfiguration
     : IEntityTypeConfiguration<Notification>
 {
-    public void Configure(EntityTypeBuilder<Notification> builder)
+    public void Configure(
+        EntityTypeBuilder<Notification> builder)
     {
         builder.ToTable("Notifications");
 
@@ -17,6 +17,9 @@ public class NotificationConfiguration
         builder.Property(x => x.Type)
             .HasConversion<int>()
             .IsRequired();
+
+        builder.Property(x => x.IdempotencyKey)
+            .HasMaxLength(250);
 
         builder.Property(x => x.DataJson)
             .HasColumnType("jsonb")
@@ -59,5 +62,13 @@ public class NotificationConfiguration
         });
 
         builder.HasIndex(x => x.BookingId);
+
+        builder.HasIndex(x => new
+        {
+            x.UserId,
+            x.IdempotencyKey
+        })
+        .IsUnique()
+        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
     }
 }

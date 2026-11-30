@@ -59,5 +59,11 @@ public class UserDeviceConfiguration
             x.UserId,
             x.IsActive
         });
+
+        builder.HasIndex(x => new
+        {
+            x.UserId,
+            x.SessionId
+        });
     }
 }

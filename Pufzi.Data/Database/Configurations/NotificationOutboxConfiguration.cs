@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Pufzi.Data.Database.Entities;
 
@@ -16,6 +15,43 @@ public class NotificationOutboxConfiguration
             table.HasCheckConstraint(
                 "CK_NotificationOutbox_AttemptCount",
                 "\"AttemptCount\" >= 0");
+
+            table.HasCheckConstraint(
+                "CK_NotificationOutbox_Lock",
+                """
+                (
+                    "LockId" IS NULL
+                    AND "LockedUntil" IS NULL
+                )
+                OR
+                (
+                    "LockId" IS NOT NULL
+                    AND "LockedUntil" IS NOT NULL
+                )
+                """);
+
+            table.HasCheckConstraint(
+                "CK_NotificationOutbox_FinalState",
+                """
+                NOT (
+                    "ProcessedAt" IS NOT NULL
+                    AND "FailedAt" IS NOT NULL
+                )
+                """);
+
+            table.HasCheckConstraint(
+                "CK_NotificationOutbox_FinalStateLock",
+                """
+                (
+                    "ProcessedAt" IS NULL
+                    AND "FailedAt" IS NULL
+                )
+                OR
+                (
+                    "LockId" IS NULL
+                    AND "LockedUntil" IS NULL
+                )
+                """);
         });
 
         builder.HasKey(x => x.Id);
@@ -38,13 +74,22 @@ public class NotificationOutboxConfiguration
             .HasForeignKey(x => x.NotificationId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasIndex(x => new
-        {
-            x.ProcessedAt,
-            x.AvailableAt
-        });
-
         builder.HasIndex(x => x.NotificationId)
             .IsUnique();
+
+        builder.HasIndex(x => new
+        {
+            x.AvailableAt,
+            x.LockedUntil
+        })
+        .HasDatabaseName(
+            "IX_NotificationOutbox_Pending")
+        .HasFilter(
+            "\"ProcessedAt\" IS NULL " +
+            "AND \"FailedAt\" IS NULL");
+
+        builder.HasIndex(x => x.ProcessedAt);
+
+        builder.HasIndex(x => x.FailedAt);
     }
 }

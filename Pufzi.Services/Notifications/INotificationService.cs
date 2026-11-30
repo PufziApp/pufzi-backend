@@ -42,6 +42,7 @@ public interface INotificationService
 
     Task<UserDeviceResponse> RegisterDeviceAsync(
         Guid userId,
+        Guid sessionId,
         RegisterDeviceRequest request,
         CancellationToken cancellationToken = default);
 

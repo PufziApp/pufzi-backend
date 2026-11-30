@@ -19,30 +19,30 @@ public class UpdateNotificationPreferencesRequest
     /// <summary>
     /// Indică dacă utilizatorul dorește notificări push.
     /// </summary>
-    public bool PushEnabled { get; set; }
+    public required bool PushEnabled { get; set; }
 
     /// <summary>
     /// Indică dacă notificările despre programări sunt activate.
     /// </summary>
-    public bool BookingNotificationsEnabled { get; set; }
+    public required bool BookingNotificationsEnabled { get; set; }
 
     /// <summary>
     /// Indică dacă reminderele pentru programări sunt activate.
     /// </summary>
-    public bool ReminderNotificationsEnabled { get; set; }
+    public required bool ReminderNotificationsEnabled { get; set; }
 
     /// <summary>
     /// Indică dacă notificările despre recenzii sunt activate.
     /// </summary>
-    public bool ReviewNotificationsEnabled { get; set; }
+    public required bool ReviewNotificationsEnabled { get; set; }
 
     /// <summary>
     /// Indică dacă notificările despre echipă sunt activate.
     /// </summary>
-    public bool TeamNotificationsEnabled { get; set; }
+    public required bool TeamNotificationsEnabled { get; set; }
 
     /// <summary>
     /// Indică dacă notificările despre concedii sunt activate.
     /// </summary>
-    public bool LeaveNotificationsEnabled { get; set; }
+    public required bool LeaveNotificationsEnabled { get; set; }
 }

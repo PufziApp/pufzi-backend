@@ -1,13 +1,19 @@
+using FirebaseAdmin;
+using Google.Apis.Auth.OAuth2;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Pufzi.Api.BackgroundServices;
+using Pufzi.Api.Hubs;
+using Pufzi.Api.Notifications;
 using Pufzi.Api.Middleware;
 using Pufzi.Data.Database;
 using Pufzi.Infrastructure.Authentication;
 using Pufzi.Infrastructure.Configuration;
 using Pufzi.Infrastructure.Email;
+using Pufzi.Infrastructure.Notifications;
 using Pufzi.Infrastructure.PublicHolidays;
 using Pufzi.Infrastructure.Security;
 using Pufzi.Infrastructure.Storage;
@@ -16,6 +22,7 @@ using Pufzi.Services.AnimalSpecies;
 using Pufzi.Services.Auth;
 using Pufzi.Services.Bookings;
 using Pufzi.Services.Bookings.Expiration;
+using Pufzi.Services.Bookings.Reminders;
 using Pufzi.Services.Businesses;
 using Pufzi.Services.BusinessReviews;
 using Pufzi.Services.Leave;
@@ -48,6 +55,35 @@ builder.Services
         name: "postgresql");
 
 builder.Services.AddControllers();
+
+builder.Services.AddSignalR(options =>
+{
+    options.EnableDetailedErrors = false;
+
+    options.KeepAliveInterval =
+        TimeSpan.FromSeconds(15);
+
+    options.ClientTimeoutInterval =
+        TimeSpan.FromSeconds(30);
+
+    options.HandshakeTimeout =
+        TimeSpan.FromSeconds(15);
+
+    options.MaximumReceiveMessageSize =
+        16 * 1024;
+});
+
+builder.Services.AddSingleton<
+    IUserIdProvider,
+    NotificationHubUserIdProvider>();
+
+builder.Services.AddSingleton<
+    INotificationPushSender,
+    FirebaseNotificationPushSender>();
+
+builder.Services.AddSingleton<
+    INotificationRealtimeSender,
+    SignalRNotificationSender>();
 
 builder.Services.AddEndpointsApiExplorer();
 
@@ -105,7 +141,8 @@ builder.Services.AddCors(options =>
         policy
             .WithOrigins(corsOptions.AllowedOrigins)
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
@@ -142,6 +179,10 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IAuthService,
     AuthService>();
+
+builder.Services.AddScoped<
+    IAuthSessionValidator,
+    AuthSessionValidator>();
 
 builder.Services.AddScoped<
     IGoogleAuthService,
@@ -182,6 +223,72 @@ builder.Services
                 RoleClaimType =
                     "platform_role"
             };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken =
+                    context.Request.Query["access_token"];
+
+                var path =
+                    context.HttpContext.Request.Path;
+
+                if (!string.IsNullOrEmpty(accessToken) &&
+                    path.StartsWithSegments(
+                        "/hubs/notifications"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            },
+
+            OnTokenValidated = async context =>
+            {
+                var userIdClaim =
+                    context.Principal?
+                        .FindFirst("sub")?
+                        .Value;
+
+                var sessionIdClaim =
+                    context.Principal?
+                        .FindFirst("sid")?
+                        .Value;
+
+                if (!Guid.TryParse(
+                        userIdClaim,
+                        out var userId) ||
+                    userId == Guid.Empty ||
+                    !Guid.TryParse(
+                        sessionIdClaim,
+                        out var sessionId) ||
+                    sessionId == Guid.Empty)
+                {
+                    context.Fail(
+                        "Invalid authentication session.");
+
+                    return;
+                }
+
+                var sessionValidator =
+                    context.HttpContext.RequestServices
+                        .GetRequiredService<
+                            IAuthSessionValidator>();
+
+                var isActive =
+                    await sessionValidator.IsActiveAsync(
+                        userId,
+                        sessionId,
+                        context.HttpContext.RequestAborted);
+
+                if (!isActive)
+                {
+                    context.Fail(
+                        "Authentication session expired or revoked.");
+                }
+            }
+        };
     });
 
 builder.Services.Configure<BrevoOptions>(
@@ -270,11 +377,75 @@ builder.Services.AddScoped<
     BookingExpirationService>();
 
 builder.Services.AddScoped<
+    IBookingReminderService,
+    BookingReminderService>();
+
+builder.Services.Configure<FirebaseOptions>(
+    builder.Configuration.GetSection(
+        FirebaseOptions.SectionName));
+
+var firebaseOptions = builder.Configuration
+    .GetSection(FirebaseOptions.SectionName)
+    .Get<FirebaseOptions>()
+    ?? throw new InvalidOperationException(
+        "Firebase configuration was not found.");
+
+if (firebaseOptions.Enabled)
+{
+    if (string.IsNullOrWhiteSpace(
+            firebaseOptions.ProjectId))
+    {
+        throw new InvalidOperationException(
+            "Firebase ProjectId was not configured.");
+    }
+
+    var firebaseApp = FirebaseApp.Create(
+        new AppOptions
+        {
+            Credential =
+                GoogleCredential.GetApplicationDefault(),
+
+            ProjectId = firebaseOptions.ProjectId
+        });
+
+    builder.Services.AddSingleton(firebaseApp);
+}
+
+builder.Services.AddSingleton<
+    INotificationLocalizationService,
+    NotificationLocalizationService>();
+
+builder.Services.AddScoped<
     INotificationService,
     NotificationService>();
 
+builder.Services.AddScoped<
+    INotificationPublisher,
+    NotificationPublisher>();
+
+builder.Services.AddScoped<
+    INotificationOutboxProcessor,
+    NotificationOutboxProcessor>();
+
+builder.Services.AddScoped<
+    INotificationDeliveryService,
+    NotificationDeliveryService>();
+
+builder.Services.AddScoped<
+    INotificationDeliveryProcessor,
+    NotificationDeliveryProcessor>();
+
 builder.Services.AddHostedService<
     BookingExpirationBackgroundService>();
+
+builder.Services.AddHostedService<
+    BookingReminderBackgroundService>();
+
+builder.Services.AddHostedService<
+    NotificationOutboxBackgroundService>();
+
+builder.Services.AddHostedService<
+    NotificationDeliveryBackgroundService>();
 
 builder.Services.AddMemoryCache();
 
@@ -331,6 +502,18 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+if (firebaseOptions.Enabled)
+{
+    app.Logger.LogInformation(
+        "Firebase Admin SDK initialized for project {ProjectId}.",
+        firebaseOptions.ProjectId);
+}
+else
+{
+    app.Logger.LogInformation(
+        "Firebase Cloud Messaging is disabled.");
+}
+
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
@@ -351,5 +534,13 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 
 app.MapControllers();
+
+app.MapHub<NotificationHub>(
+    "/hubs/notifications",
+    options =>
+    {
+        options.CloseOnAuthenticationExpiration = true;
+    })
+    .RequireAuthorization();
 
 app.Run();

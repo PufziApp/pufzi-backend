@@ -44,6 +44,14 @@ public class JwtService : IJwtService
                 userData.PlatformRole)
         };
 
+        if (userData.SessionId != Guid.Empty)
+        {
+            claims.Add(
+                new Claim(
+                    "sid",
+                    userData.SessionId.ToString()));
+        }
+
         if (userData.BusinessId.HasValue)
         {
             claims.Add(

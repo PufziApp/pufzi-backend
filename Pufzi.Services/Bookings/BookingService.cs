@@ -8,6 +8,7 @@ using Pufzi.Data.Database;
 using Pufzi.Data.Database.Entities;
 using Pufzi.Data.Database.Enums;
 using System.Data;
+using Pufzi.Services.Notifications;
 
 namespace Pufzi.Services.Bookings;
 
@@ -18,15 +19,17 @@ public partial class BookingService : IBookingService
 
     private readonly PufziDbContext _dbContext;
     private readonly IAppointmentAvailabilityService _availability;
+    private readonly INotificationPublisher _notificationPublisher;
 
     public BookingService(
         PufziDbContext dbContext,
-        IAppointmentAvailabilityService availability)
+        IAppointmentAvailabilityService availability,
+        INotificationPublisher notificationPublisher)
     {
         _dbContext = dbContext;
         _availability = availability;
+        _notificationPublisher = notificationPublisher;
     }
-
 
     public async Task<PagedResponse<BookingListItemResponse>> GetMyBookingsAsync(
         Guid userId,
@@ -654,8 +657,21 @@ public partial class BookingService : IBookingService
 
             _dbContext.Bookings.Add(booking);
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+
+            await PublishSalonNotificationAsync(
+                booking,
+                userId,
+                NotificationType.BookingCreated,
+                "created",
+                cancellationToken);
+
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+
+            await transaction.CommitAsync(
+                cancellationToken);
         }
         catch (PostgresException ex)
             when (ex.SqlState == "23P01")
@@ -817,9 +833,18 @@ public partial class BookingService : IBookingService
                         nowUtc),
                 cancellationToken);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await PublishSalonNotificationAsync(
+            booking,
+            userId,
+            NotificationType.BookingCancelledByCustomer,
+            "cancelled-by-customer",
+            cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
     }
 
     private async Task ReviewBookingAsync(
@@ -948,9 +973,27 @@ public partial class BookingService : IBookingService
             CreatedAt = nowUtc
         });
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        var notificationType =
+            newStatus == BookingStatus.Confirmed
+                ? NotificationType.BookingConfirmed
+                : NotificationType.BookingRejected;
 
-        await transaction.CommitAsync(cancellationToken);
+        var notificationEventKey =
+            newStatus == BookingStatus.Confirmed
+                ? "confirmed"
+                : "rejected";
+
+        await PublishCustomerNotificationAsync(
+            booking,
+            notificationType,
+            notificationEventKey,
+            cancellationToken);
+
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
     }
 
 }

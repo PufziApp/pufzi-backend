@@ -6,6 +6,8 @@ public class RefreshToken
 
     public Guid UserId { get; set; }
 
+    public Guid SessionId { get; set; }
+
     public required string TokenHash { get; set; }
 
     public DateTime ExpiresAt { get; set; }

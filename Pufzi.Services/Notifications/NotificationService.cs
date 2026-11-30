@@ -1,5 +1,5 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Pufzi.Contracts.Notifications.Requests;
 using Pufzi.Contracts.Notifications.Responses;
@@ -11,25 +11,35 @@ namespace Pufzi.Services.Notifications;
 public class NotificationService : INotificationService
 {
     private readonly PufziDbContext _dbContext;
+    private readonly INotificationLocalizationService _localizationService;
+    private readonly INotificationRealtimeSender _realtimeSender;
+    private readonly ILogger<NotificationService> _logger;
 
-    public NotificationService(PufziDbContext dbContext)
+    public NotificationService(
+        PufziDbContext dbContext,
+        INotificationLocalizationService localizationService,
+        INotificationRealtimeSender realtimeSender,
+        ILogger<NotificationService> logger)
     {
         _dbContext = dbContext;
+        _localizationService = localizationService;
+        _realtimeSender = realtimeSender;
+        _logger = logger;
     }
 
     public async Task<NotificationListResponse> GetMyNotificationsAsync(
-        Guid userId,
-        int page,
-        int pageSize,
-        string language,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    int page,
+    int pageSize,
+    string language,
+    CancellationToken cancellationToken = default)
     {
         ValidateUserId(userId);
         ValidateLanguage(language);
 
-        if (page < 1)
+        if (page is < 1 or > 1_000_000)
             throw new ArgumentException(
-                "Pagina trebuie să fie mai mare sau egală cu 1.");
+                "Numărul paginii este invalid.");
 
         if (pageSize is < 1 or > 100)
             throw new ArgumentException(
@@ -50,21 +60,34 @@ public class NotificationService : INotificationService
             .ThenByDescending(x => x.Id)
             .Skip(checked((page - 1) * pageSize))
             .Take(pageSize)
-            .Select(x => new NotificationResponse
-            {
-                Id = x.Id,
-                Type = x.Type.ToString(),
-                BusinessId = x.BusinessId,
-                BookingId = x.BookingId,
-                IsRead = x.IsRead,
-                ReadAt = x.ReadAt,
-                CreatedAt = x.CreatedAt
-            })
             .ToListAsync(cancellationToken);
+
+        var items = notifications
+            .Select(notification =>
+            {
+                var localized = _localizationService.Localize(
+                    notification.Type,
+                    notification.DataJson,
+                    language);
+
+                return new NotificationResponse
+                {
+                    Id = notification.Id,
+                    Type = notification.Type.ToString(),
+                    Title = localized.Title,
+                    Message = localized.Message,
+                    BusinessId = notification.BusinessId,
+                    BookingId = notification.BookingId,
+                    IsRead = notification.IsRead,
+                    ReadAt = notification.ReadAt,
+                    CreatedAt = notification.CreatedAt
+                };
+            })
+            .ToList();
 
         return new NotificationListResponse
         {
-            Items = notifications,
+            Items = items,
             Page = page,
             PageSize = pageSize,
             TotalCount = totalCount,
@@ -91,9 +114,9 @@ public class NotificationService : INotificationService
     }
 
     public async Task MarkAsReadAsync(
-        Guid userId,
-        Guid notificationId,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    Guid notificationId,
+    CancellationToken cancellationToken = default)
     {
         ValidateUserId(userId);
         ValidateId(notificationId, "Notificarea");
@@ -114,29 +137,36 @@ public class NotificationService : INotificationService
         notification.ReadAt = DateTime.UtcNow;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await NotifyUnreadCountChangedAsync(userId);
     }
 
     public async Task MarkAllAsReadAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    CancellationToken cancellationToken = default)
     {
         ValidateUserId(userId);
 
         var nowUtc = DateTime.UtcNow;
 
-        await _dbContext.Notifications
+        var affectedRows = await _dbContext.Notifications
             .Where(x => x.UserId == userId && !x.IsRead)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(x => x.IsRead, true)
                     .SetProperty(x => x.ReadAt, nowUtc),
                 cancellationToken);
+
+        if (affectedRows > 0)
+        {
+            await NotifyUnreadCountChangedAsync(userId);
+        }
     }
 
     public async Task DeleteNotificationAsync(
-        Guid userId,
-        Guid notificationId,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    Guid notificationId,
+    CancellationToken cancellationToken = default)
     {
         ValidateUserId(userId);
         ValidateId(notificationId, "Notificarea");
@@ -153,6 +183,8 @@ public class NotificationService : INotificationService
         _dbContext.Notifications.Remove(notification);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await NotifyUnreadCountChangedAsync(userId);
     }
 
     public async Task<NotificationPreferencesResponse> GetPreferencesAsync(
@@ -228,44 +260,135 @@ public class NotificationService : INotificationService
     }
 
     public async Task<UserDeviceResponse> RegisterDeviceAsync(
-        Guid userId,
-        RegisterDeviceRequest request,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    Guid sessionId,
+    RegisterDeviceRequest request,
+    CancellationToken cancellationToken = default)
     {
         ValidateUserId(userId);
+
+        if (sessionId == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException(
+                "Sesiunea de autentificare este invalidă.");
+        }
+
         ArgumentNullException.ThrowIfNull(request);
 
         var token = request.FcmToken?.Trim();
 
-        if (string.IsNullOrWhiteSpace(token) || token.Length > 4096)
+        if (string.IsNullOrWhiteSpace(token) ||
+            token.Length > 4096)
+        {
             throw new ArgumentException(
                 "Tokenul Firebase este invalid.");
+        }
 
         if (request.Platform is not ("ios" or "android"))
+        {
             throw new ArgumentException(
                 "Platforma trebuie să fie ios sau android.");
+        }
 
         ValidateLanguage(request.Language);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        // Blocăm utilizatorul pentru a sincroniza
+        // operațiunile asupra sesiunilor și dispozitivelor.
+        var user = await _dbContext.Users
+            .FromSqlInterpolated(
+                $"""
+            SELECT *
+            FROM "Users"
+            WHERE "Id" = {userId}
+            FOR UPDATE
+            """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (user is null ||
+            !user.IsActive ||
+            !user.EmailConfirmed)
+        {
+            throw new UnauthorizedAccessException(
+                "Contul utilizatorului nu este eligibil.");
+        }
+
+        var nowUtc = DateTime.UtcNow;
+
+        var sessionIsActive =
+            await _dbContext.RefreshTokens
+                .AsNoTracking()
+                .AnyAsync(
+                    x =>
+                        x.UserId == userId &&
+                        x.SessionId == sessionId &&
+                        x.RevokedAt == null &&
+                        x.ExpiresAt > nowUtc,
+                    cancellationToken);
+
+        if (!sessionIsActive)
+        {
+            throw new UnauthorizedAccessException(
+                "Sesiunea de autentificare a expirat " +
+                "sau a fost revocată.");
+        }
 
         var device = await _dbContext.UserDevices
             .FirstOrDefaultAsync(
                 x => x.FcmToken == token,
                 cancellationToken);
 
-        var nowUtc = DateTime.UtcNow;
+        if (device is not null &&
+            device.UserId != userId)
+        {
+            throw new InvalidOperationException(
+                "Dispozitivul este asociat altui cont.");
+        }
+
+        // Dezactivăm tokenurile anterioare ale aceleiași
+        // sesiuni atunci când Firebase generează unul nou.
+        await _dbContext.UserDevices
+            .Where(x =>
+                x.UserId == userId &&
+                x.SessionId == sessionId &&
+                x.FcmToken != token &&
+                x.IsActive)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.IsActive,
+                        false)
+                    .SetProperty(
+                        x => x.UpdatedAt,
+                        nowUtc),
+                cancellationToken);
 
         if (device is null)
         {
             device = new UserDevice
             {
                 Id = Guid.NewGuid(),
+
                 UserId = userId,
+
+                SessionId = sessionId,
+
                 FcmToken = token,
+
                 Platform = request.Platform,
+
                 Language = request.Language,
+
                 IsActive = true,
+
                 CreatedAt = nowUtc,
+
                 UpdatedAt = nowUtc,
+
                 LastSeenAt = nowUtc
             };
 
@@ -273,12 +396,7 @@ public class NotificationService : INotificationService
         }
         else
         {
-            // Un token deja asociat altui cont nu poate fi
-            // preluat automat printr-un simplu request.
-            if (device.UserId != userId)
-                throw new InvalidOperationException(
-                    "Dispozitivul este asociat altui cont.");
-
+            device.SessionId = sessionId;
             device.Platform = request.Platform;
             device.Language = request.Language;
             device.IsActive = true;
@@ -288,7 +406,11 @@ public class NotificationService : INotificationService
 
         try
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+
+            await transaction.CommitAsync(
+                cancellationToken);
         }
         catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException
@@ -298,16 +420,22 @@ public class NotificationService : INotificationService
             })
         {
             throw new InvalidOperationException(
-                "Tokenul dispozitivului a fost înregistrat simultan. Reîncearcă.");
+                "Tokenul dispozitivului a fost înregistrat " +
+                "simultan. Reîncearcă.");
         }
 
         return new UserDeviceResponse
         {
             Id = device.Id,
+
             Platform = device.Platform,
+
             Language = device.Language,
+
             IsActive = device.IsActive,
+
             CreatedAt = device.CreatedAt,
+
             LastSeenAt = device.LastSeenAt
         };
     }
@@ -386,5 +514,29 @@ public class NotificationService : INotificationService
         if (language is not ("ro" or "en" or "hu"))
             throw new ArgumentException(
                 "Limba trebuie să fie ro, en sau hu.");
+    }
+
+    /// <summary>
+    /// Informează dispozitivele conectate că lista
+    /// notificărilor și numărul celor necitite
+    /// trebuie actualizate.
+    /// </summary>
+    private async Task NotifyUnreadCountChangedAsync(
+        Guid userId)
+    {
+        try
+        {
+            await _realtimeSender.SendUnreadCountChangedAsync(
+                userId,
+                CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(
+                exception,
+                "Evenimentul SignalR pentru utilizatorul {UserId} " +
+                "nu a putut fi transmis.",
+                userId);
+        }
     }
 }
