@@ -1,4 +1,3 @@
-
 services:
   postgres:
     image: postgres:18
@@ -67,6 +66,13 @@ services:
       Cors__AllowedOrigins__0: http://localhost:5173
       Cors__AllowedOrigins__1: https://localhost:5173
 
+      Firebase__Enabled: ${FIREBASE_ENABLED:-false}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-service-account.json
+
+    secrets:
+      - source: firebase-service-account
+        target: firebase-service-account.json
+
     healthcheck:
       test:
         [
@@ -93,3 +99,7 @@ services:
 volumes:
   pufzi-postgres-data:
   pufzi-azurite-data:
+
+secrets:
+  firebase-service-account:
+    file: ${FIREBASE_CREDENTIALS_PATH}

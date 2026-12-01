@@ -127,8 +127,16 @@ public partial class BookingService
             CreatedAt = nowUtc
         });
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await PublishCustomerNotificationAsync(
+            booking,
+            NotificationType.BookingCancelledBySalon,
+            "cancelled-by-salon",
+            cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
     }
 }

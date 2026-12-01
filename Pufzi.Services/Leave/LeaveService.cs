@@ -8,20 +8,24 @@ using Pufzi.Data.Database;
 using Pufzi.Data.Database.Entities;
 using Pufzi.Data.Database.Enums;
 using Pufzi.Services.Businesses;
+using Pufzi.Services.Notifications;
 
 namespace Pufzi.Services.Leave;
 
-public class LeaveService : ILeaveService
+public partial class LeaveService : ILeaveService
 {
     private readonly PufziDbContext _dbContext;
     private readonly IBusinessAccessService _businessAccessService;
+    private readonly INotificationPublisher _notificationPublisher;
 
     public LeaveService(
         PufziDbContext dbContext,
-        IBusinessAccessService businessAccessService)
+        IBusinessAccessService businessAccessService,
+        INotificationPublisher notificationPublisher)
     {
         _dbContext = dbContext;
         _businessAccessService = businessAccessService;
+        _notificationPublisher = notificationPublisher;
     }
 
     public async Task<EmployeeLeaveBalanceResponse> GetMyBalanceAsync(
@@ -302,6 +306,11 @@ public class LeaveService : ILeaveService
             request,
             businessToday);
 
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
         var hasOverlap =
             await _dbContext.LeaveRequests
                 .AnyAsync(
@@ -389,9 +398,6 @@ public class LeaveService : ILeaveService
         _dbContext.LeaveRequests
             .Add(leaveRequest);
 
-        await _dbContext.SaveChangesAsync(
-            cancellationToken);
-
         leaveRequest.BusinessMembership =
             membership;
 
@@ -399,9 +405,19 @@ public class LeaveService : ILeaveService
         {
             await _dbContext.Entry(membership)
                 .Reference(x => x.User)
-                .LoadAsync(
-                    cancellationToken);
+                .LoadAsync(cancellationToken);
         }
+
+        await PublishLeaveRequestedNotificationAsync(
+            leaveRequest,
+            membership,
+            cancellationToken);
+
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
 
         return MapLeaveRequest(
             leaveRequest);
@@ -563,6 +579,13 @@ public class LeaveService : ILeaveService
         leaveRequest.UpdatedAt =
             now;
 
+        await PublishLeaveReviewedNotificationAsync(
+            leaveRequest,
+            userId,
+            NotificationType.LeaveApproved,
+            "approved",
+            cancellationToken);
+
         await _dbContext.SaveChangesAsync(
             cancellationToken);
 
@@ -574,16 +597,21 @@ public class LeaveService : ILeaveService
     }
 
     public async Task<LeaveRequestResponse> RejectRequestAsync(
-        Guid userId,
-        Guid businessId,
-        Guid requestId,
-        ReviewLeaveRequest request,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    Guid businessId,
+    Guid requestId,
+    ReviewLeaveRequest request,
+    CancellationToken cancellationToken = default)
     {
         await _businessAccessService.RequireOwnerAsync(
             userId,
             businessId,
             cancellationToken);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
 
         var leaveRequest =
             await GetLeaveRequestForReviewAsync(
@@ -617,7 +645,17 @@ public class LeaveService : ILeaveService
         leaveRequest.UpdatedAt =
             now;
 
+        await PublishLeaveReviewedNotificationAsync(
+            leaveRequest,
+            userId,
+            NotificationType.LeaveRejected,
+            "rejected",
+            cancellationToken);
+
         await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
             cancellationToken);
 
         return MapLeaveRequest(
@@ -739,6 +777,13 @@ public class LeaveService : ILeaveService
 
         leaveRequest.UpdatedAt =
             now;
+
+        await PublishLeaveReviewedNotificationAsync(
+            leaveRequest,
+            userId,
+            NotificationType.LeaveRevoked,
+            "revoked",
+            cancellationToken);
 
         await _dbContext.SaveChangesAsync(
             cancellationToken);

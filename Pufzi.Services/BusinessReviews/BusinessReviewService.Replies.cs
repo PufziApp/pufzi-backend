@@ -9,10 +9,10 @@ namespace Pufzi.Services.BusinessReviews;
 public partial class BusinessReviewService
 {
     public async Task<BusinessReviewResponse> ReplyToReviewAsync(
-        Guid userId,
-        Guid reviewId,
-        BusinessReviewReplyRequest request,
-        CancellationToken cancellationToken = default)
+    Guid userId,
+    Guid reviewId,
+    BusinessReviewReplyRequest request,
+    CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -30,10 +30,19 @@ public partial class BusinessReviewService
             throw new ArgumentException(
                 "Răspunsul nu poate depăși 2000 de caractere.");
 
-        var review = await _dbContext.BusinessReviews
-            .FirstOrDefaultAsync(
-                x => x.Id == reviewId,
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
                 cancellationToken);
+
+        var review = await _dbContext.BusinessReviews
+            .FromSqlInterpolated(
+                $"""
+            SELECT *
+            FROM "BusinessReviews"
+            WHERE "Id" = {reviewId}
+            FOR UPDATE
+            """)
+            .SingleOrDefaultAsync(cancellationToken);
 
         if (review is null)
             throw new KeyNotFoundException(
@@ -44,6 +53,8 @@ public partial class BusinessReviewService
             review.BusinessId,
             cancellationToken);
 
+        var isNewReply = review.BusinessReply is null;
+
         var nowUtc = DateTime.UtcNow;
 
         review.BusinessReply = reply;
@@ -51,7 +62,18 @@ public partial class BusinessReviewService
         review.RepliedAt = nowUtc;
         review.UpdatedAt = nowUtc;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        if (isNewReply && review.UserId != userId)
+        {
+            await PublishReviewRepliedNotificationAsync(
+                review,
+                cancellationToken);
+        }
+
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
 
         return await GetReviewResponseAsync(
             review.Id,
