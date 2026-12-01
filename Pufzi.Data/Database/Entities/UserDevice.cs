@@ -9,6 +9,8 @@ public class UserDevice
 
     public Guid? SessionId { get; set; }
 
+    public long RegistrationVersion { get; set; }
+
     public string FcmToken { get; set; } = string.Empty;
 
     public string Platform { get; set; } = string.Empty;

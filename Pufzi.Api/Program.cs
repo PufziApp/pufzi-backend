@@ -435,6 +435,10 @@ builder.Services.AddScoped<
     INotificationDeliveryProcessor,
     NotificationDeliveryProcessor>();
 
+builder.Services.AddScoped<
+    INotificationCleanupService,
+    NotificationCleanupService>();
+
 builder.Services.AddHostedService<
     BookingExpirationBackgroundService>();
 
@@ -446,6 +450,9 @@ builder.Services.AddHostedService<
 
 builder.Services.AddHostedService<
     NotificationDeliveryBackgroundService>();
+
+builder.Services.AddHostedService<
+    NotificationCleanupBackgroundService>();
 
 builder.Services.AddMemoryCache();
 

@@ -19,12 +19,20 @@ public class UserDeviceConfiguration
             table.HasCheckConstraint(
                 "CK_UserDevices_Language",
                 "\"Language\" IN ('ro', 'en', 'hu')");
+
+            table.HasCheckConstraint(
+                "CK_UserDevices_RegistrationVersion",
+                "\"RegistrationVersion\" >= 0");
         });
 
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.FcmToken)
             .HasMaxLength(4096)
+            .IsRequired();
+
+        builder.Property(x => x.RegistrationVersion)
+            .HasDefaultValue(0L)
             .IsRequired();
 
         builder.Property(x => x.Platform)
@@ -65,5 +73,18 @@ public class UserDeviceConfiguration
             x.UserId,
             x.SessionId
         });
+
+        builder.HasIndex(x => new
+        {
+            x.UserId,
+            x.SessionId,
+            x.RegistrationVersion
+        });
+
+        builder.HasIndex(x => x.SessionId)
+            .IsUnique()
+            .HasFilter(
+                "\"IsActive\" = TRUE AND " +
+                "\"SessionId\" IS NOT NULL");
     }
 }

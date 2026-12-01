@@ -1,12 +1,15 @@
 ﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Pufzi.Api.Hubs;
+using Pufzi.Data.Database;
 using Pufzi.Services.Notifications;
 
 namespace Pufzi.Api.Notifications;
 
 /// <summary>
-/// Transmite evenimentele de notificare către
-/// utilizatorii conectați prin SignalR.
+/// Transmite evenimentele SignalR exclusiv
+/// către grupurile sesiunilor active.
 /// </summary>
 public sealed class SignalRNotificationSender
     : INotificationRealtimeSender
@@ -15,12 +18,18 @@ public sealed class SignalRNotificationSender
         NotificationHub,
         INotificationHubClient> _hubContext;
 
+    private readonly IServiceScopeFactory
+        _scopeFactory;
+
     public SignalRNotificationSender(
         IHubContext<
             NotificationHub,
-            INotificationHubClient> hubContext)
+            INotificationHubClient> hubContext,
+        IServiceScopeFactory scopeFactory)
     {
         _hubContext = hubContext;
+
+        _scopeFactory = scopeFactory;
     }
 
     public async Task SendNotificationReceivedAsync(
@@ -37,10 +46,19 @@ public sealed class SignalRNotificationSender
                 nameof(notificationId));
         }
 
+        var groups = await GetActiveGroupsAsync(
+            userId,
+            cancellationToken);
+
+        if (groups.Count == 0)
+        {
+            return;
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         await _hubContext.Clients
-            .User(userId.ToString("D"))
+            .Groups(groups)
             .NotificationReceived(notificationId);
     }
 
@@ -50,11 +68,55 @@ public sealed class SignalRNotificationSender
     {
         ValidateUserId(userId);
 
+        var groups = await GetActiveGroupsAsync(
+            userId,
+            cancellationToken);
+
+        if (groups.Count == 0)
+        {
+            return;
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         await _hubContext.Clients
-            .User(userId.ToString("D"))
+            .Groups(groups)
             .UnreadCountChanged();
+    }
+
+    private async Task<List<string>> GetActiveGroupsAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope =
+            _scopeFactory.CreateAsyncScope();
+
+        var dbContext =
+            scope.ServiceProvider
+                .GetRequiredService<PufziDbContext>();
+
+        var nowUtc = DateTime.UtcNow;
+
+        var sessionIds =
+            await dbContext.RefreshTokens
+                .AsNoTracking()
+                .Where(x =>
+                    x.UserId == userId &&
+                    x.SessionId != Guid.Empty &&
+                    x.RevokedAt == null &&
+                    x.ExpiresAt > nowUtc &&
+                    x.User.IsActive &&
+                    x.User.EmailConfirmed)
+                .Select(x => x.SessionId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+        return sessionIds
+            .Select(sessionId =>
+                NotificationSessionGroup.GetName(
+                    userId,
+                    sessionId))
+            .ToList();
     }
 
     private static void ValidateUserId(Guid userId)

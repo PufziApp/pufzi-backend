@@ -1836,6 +1836,11 @@ namespace Pufzi.Data.Database.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<long>("RegistrationVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
                     b.Property<Guid?>("SessionId")
                         .HasColumnType("uuid");
 
@@ -1850,15 +1855,23 @@ namespace Pufzi.Data.Database.Migrations
                     b.HasIndex("FcmToken")
                         .IsUnique();
 
+                    b.HasIndex("SessionId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE AND \"SessionId\" IS NOT NULL");
+
                     b.HasIndex("UserId", "IsActive");
 
                     b.HasIndex("UserId", "SessionId");
+
+                    b.HasIndex("UserId", "SessionId", "RegistrationVersion");
 
                     b.ToTable("UserDevices", null, t =>
                         {
                             t.HasCheckConstraint("CK_UserDevices_Language", "\"Language\" IN ('ro', 'en', 'hu')");
 
                             t.HasCheckConstraint("CK_UserDevices_Platform", "\"Platform\" IN ('ios', 'android')");
+
+                            t.HasCheckConstraint("CK_UserDevices_RegistrationVersion", "\"RegistrationVersion\" >= 0");
                         });
                 });
 

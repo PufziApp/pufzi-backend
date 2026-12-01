@@ -242,17 +242,24 @@ public class AuthService : IAuthService
     }
 
     public async Task<AuthResponse> GoogleLoginAsync(
-        GoogleLoginRequest request,
-        CancellationToken cancellationToken = default)
+    GoogleLoginRequest request,
+    CancellationToken cancellationToken = default)
     {
         var googleUser =
             await _googleAuthService.ValidateIdTokenAsync(
                 request.IdToken,
                 cancellationToken);
 
+        var normalizedEmail =
+            googleUser.Email.Trim().ToLowerInvariant();
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
         var externalLogin =
             await _dbContext.ExternalLogins
-                .Include(x => x.User)
+                .AsNoTracking()
                 .FirstOrDefaultAsync(
                     x =>
                         x.Provider == ExternalLoginProvider.Google &&
@@ -261,26 +268,39 @@ public class AuthService : IAuthService
 
         if (externalLogin is not null)
         {
-            if (!externalLogin.User.IsActive)
+            var existingUser = await LockUserAsync(
+                externalLogin.UserId,
+                cancellationToken);
+
+            if (existingUser is null ||
+                !existingUser.IsActive ||
+                !existingUser.EmailConfirmed)
             {
                 throw new UnauthorizedAccessException(
-                    "Contul este dezactivat.");
+                    "Contul nu este eligibil pentru autentificare.");
             }
 
-            return await CreateAuthResponseAsync(
-                externalLogin.User,
-                rememberMe: true,
+            var existingResponse =
+                await CreateAuthResponseAsync(
+                    existingUser,
+                    rememberMe: true,
+                    cancellationToken);
+
+            await transaction.CommitAsync(
                 cancellationToken);
+
+            return existingResponse;
         }
 
-        var normalizedEmail =
-            googleUser.Email.Trim().ToLowerInvariant();
-
-        var user =
-            await _dbContext.Users
-                .FirstOrDefaultAsync(
-                    x => x.NormalizedEmail == normalizedEmail,
-                    cancellationToken);
+        var user = await _dbContext.Users
+            .FromSqlInterpolated(
+                $"""
+            SELECT *
+            FROM "Users"
+            WHERE "NormalizedEmail" = {normalizedEmail}
+            FOR UPDATE
+            """)
+            .SingleOrDefaultAsync(cancellationToken);
 
         var now = DateTime.UtcNow;
 
@@ -291,9 +311,11 @@ public class AuthService : IAuthService
                 Id = Guid.NewGuid(),
 
                 FirstName = googleUser.FirstName.Trim(),
+
                 LastName = googleUser.LastName.Trim(),
 
                 Email = googleUser.Email.Trim(),
+
                 NormalizedEmail = normalizedEmail,
 
                 PasswordHash = null,
@@ -301,9 +323,11 @@ public class AuthService : IAuthService
                 PlatformRole = PlatformRole.User,
 
                 EmailConfirmed = true,
+
                 IsActive = true,
 
                 CreatedAt = now,
+
                 UpdatedAt = now
             };
 
@@ -317,11 +341,43 @@ public class AuthService : IAuthService
                     "Contul este dezactivat.");
             }
 
-            if (!user.EmailConfirmed)
+            // Verificăm din nou asocierea după
+            // obținerea blocării utilizatorului.
+            externalLogin =
+                await _dbContext.ExternalLogins
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.Provider == ExternalLoginProvider.Google &&
+                            x.ProviderUserId == googleUser.Subject,
+                        cancellationToken);
+
+            if (externalLogin is not null)
             {
-                user.EmailConfirmed = true;
-                user.UpdatedAt = now;
+                if (externalLogin.UserId != user.Id ||
+                    !user.EmailConfirmed)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Asocierea contului Google este invalidă.");
+                }
+
+                var existingResponse =
+                    await CreateAuthResponseAsync(
+                        user,
+                        rememberMe: true,
+                        cancellationToken);
+
+                await transaction.CommitAsync(
+                    cancellationToken);
+
+                return existingResponse;
             }
+
+            // Nu asociem automat o identitate Google
+            // unui cont existent doar pe baza emailului.
+            throw new InvalidOperationException(
+                "Există deja un cont cu această adresă de email. " +
+                "Autentifică-te folosind metoda inițială.");
         }
 
         var googleLogin = new ExternalLogin
@@ -331,6 +387,7 @@ public class AuthService : IAuthService
             UserId = user.Id,
 
             Provider = ExternalLoginProvider.Google,
+
             ProviderUserId = googleUser.Subject,
 
             CreatedAt = now
@@ -341,10 +398,15 @@ public class AuthService : IAuthService
         await _dbContext.SaveChangesAsync(
             cancellationToken);
 
-        return await CreateAuthResponseAsync(
+        var response = await CreateAuthResponseAsync(
             user,
             rememberMe: true,
             cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
+
+        return response;
     }
 
     public async Task<AuthResponse> RefreshAsync(

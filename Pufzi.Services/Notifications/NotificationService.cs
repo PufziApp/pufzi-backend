@@ -260,10 +260,10 @@ public class NotificationService : INotificationService
     }
 
     public async Task<UserDeviceResponse> RegisterDeviceAsync(
-    Guid userId,
-    Guid sessionId,
-    RegisterDeviceRequest request,
-    CancellationToken cancellationToken = default)
+        Guid userId,
+        Guid sessionId,
+        RegisterDeviceRequest request,
+        CancellationToken cancellationToken = default)
     {
         ValidateUserId(userId);
 
@@ -292,12 +292,16 @@ public class NotificationService : INotificationService
 
         ValidateLanguage(request.Language);
 
+        if (request.RegistrationVersion <= 0)
+        {
+            throw new ArgumentException(
+                "Versiunea înregistrării este invalidă.");
+        }
+
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
                 cancellationToken);
 
-        // Blocăm utilizatorul pentru a sincroniza
-        // operațiunile asupra sesiunilor și dispozitivelor.
         var user = await _dbContext.Users
             .FromSqlInterpolated(
                 $"""
@@ -349,8 +353,59 @@ public class NotificationService : INotificationService
                 "Dispozitivul este asociat altui cont.");
         }
 
-        // Dezactivăm tokenurile anterioare ale aceleiași
-        // sesiuni atunci când Firebase generează unul nou.
+        if (device is not null &&
+            device.SessionId.HasValue &&
+            device.SessionId != sessionId)
+        {
+            throw new InvalidOperationException(
+                "Tokenul Firebase aparține altei sesiuni. " +
+                "Este necesar un token nou.");
+        }
+
+        var latestVersion =
+            await _dbContext.UserDevices
+                .AsNoTracking()
+                .Where(x =>
+                    x.UserId == userId &&
+                    x.SessionId == sessionId)
+                .MaxAsync(
+                    x => (long?)x.RegistrationVersion,
+                    cancellationToken)
+            ?? 0L;
+
+        if (request.RegistrationVersion < latestVersion)
+        {
+            throw new InvalidOperationException(
+                "Înregistrarea dispozitivului este depășită.");
+        }
+
+        if (request.RegistrationVersion == latestVersion)
+        {
+            if (device is null ||
+                device.SessionId != sessionId ||
+                device.RegistrationVersion != latestVersion ||
+                !device.IsActive ||
+                device.Platform != request.Platform ||
+                device.Language != request.Language)
+            {
+                throw new InvalidOperationException(
+                    "Versiunea înregistrării a fost deja utilizată.");
+            }
+
+            await transaction.CommitAsync(
+                cancellationToken);
+
+            return new UserDeviceResponse
+            {
+                Id = device.Id,
+                Platform = device.Platform,
+                Language = device.Language,
+                IsActive = device.IsActive,
+                CreatedAt = device.CreatedAt,
+                LastSeenAt = device.LastSeenAt
+            };
+        }
+
         await _dbContext.UserDevices
             .Where(x =>
                 x.UserId == userId &&
@@ -377,6 +432,8 @@ public class NotificationService : INotificationService
 
                 SessionId = sessionId,
 
+                RegistrationVersion = request.RegistrationVersion,
+
                 FcmToken = token,
 
                 Platform = request.Platform,
@@ -397,6 +454,7 @@ public class NotificationService : INotificationService
         else
         {
             device.SessionId = sessionId;
+            device.RegistrationVersion = request.RegistrationVersion;
             device.Platform = request.Platform;
             device.Language = request.Language;
             device.IsActive = true;
@@ -415,13 +473,15 @@ public class NotificationService : INotificationService
         catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException
             {
-                SqlState: PostgresErrorCodes.UniqueViolation,
-                ConstraintName: "IX_UserDevices_FcmToken"
-            })
+                SqlState: PostgresErrorCodes.UniqueViolation
+            } postgresException &&
+            postgresException.ConstraintName is
+                "IX_UserDevices_FcmToken" or
+                "IX_UserDevices_SessionId")
         {
             throw new InvalidOperationException(
-                "Tokenul dispozitivului a fost înregistrat " +
-                "simultan. Reîncearcă.");
+                "Dispozitivul a fost actualizat simultan. " +
+                "Reîncearcă.");
         }
 
         return new UserDeviceResponse
@@ -448,19 +508,53 @@ public class NotificationService : INotificationService
         ValidateUserId(userId);
         ValidateId(deviceId, "Dispozitivul");
 
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        var user = await _dbContext.Users
+            .FromSqlInterpolated(
+                $"""
+            SELECT *
+            FROM "Users"
+            WHERE "Id" = {userId}
+            FOR UPDATE
+            """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (user is null ||
+            !user.IsActive ||
+            !user.EmailConfirmed)
+        {
+            throw new UnauthorizedAccessException(
+                "Contul utilizatorului nu este eligibil.");
+        }
+
         var device = await _dbContext.UserDevices
-            .FirstOrDefaultAsync(
-                x => x.Id == deviceId && x.UserId == userId,
+            .SingleOrDefaultAsync(
+                x =>
+                    x.Id == deviceId &&
+                    x.UserId == userId,
                 cancellationToken);
 
         if (device is null)
+        {
             throw new KeyNotFoundException(
                 "Dispozitivul nu a fost găsit.");
+        }
 
-        device.IsActive = false;
-        device.UpdatedAt = DateTime.UtcNow;
+        if (device.IsActive)
+        {
+            device.IsActive = false;
+            device.UpdatedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+        }
+
+        await transaction.CommitAsync(
+            cancellationToken);
     }
 
     private static NotificationPreferencesResponse MapPreferences(

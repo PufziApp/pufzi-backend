@@ -116,7 +116,9 @@ public sealed class FirebaseNotificationPushSender
 
         var message = new Message
         {
+        #pragma warning disable CS0618
             Token = request.FcmToken,
+        #pragma warning restore CS0618
 
             Notification = new Notification
             {

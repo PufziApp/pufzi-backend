@@ -331,6 +331,42 @@ public sealed class NotificationDeliveryProcessor
                 return;
             }
 
+            var validationTimeUtc = DateTime.UtcNow;
+
+            var deviceStillEligible =
+                await _dbContext.UserDevices
+                    .AsNoTracking()
+                    .AnyAsync(
+                        x =>
+                            x.Id == device.Id &&
+                            x.UserId == device.UserId &&
+                            x.SessionId == device.SessionId &&
+                            x.FcmToken == device.FcmToken &&
+                            x.RegistrationVersion ==
+                                device.RegistrationVersion &&
+                            x.UpdatedAt == device.UpdatedAt &&
+                            x.IsActive &&
+                            x.User.IsActive &&
+                            x.User.EmailConfirmed &&
+                            _dbContext.RefreshTokens.Any(r =>
+                                r.UserId == x.UserId &&
+                                r.SessionId == x.SessionId &&
+                                r.RevokedAt == null &&
+                                r.ExpiresAt > validationTimeUtc),
+                        cancellationToken);
+
+            if (!deviceStillEligible)
+            {
+                await CompleteAsync(
+                    delivery,
+                    NotificationDeliveryStatus.Skipped,
+                    "DeviceRegistrationChanged",
+                    null,
+                    cancellationToken);
+
+                return;
+            }
+
             using var timeoutSource =
                 CancellationTokenSource
                     .CreateLinkedTokenSource(
@@ -505,6 +541,8 @@ public sealed class NotificationDeliveryProcessor
             .Where(x =>
                 x.Id == device.Id &&
                 x.UserId == device.UserId &&
+                x.SessionId == device.SessionId &&
+                x.RegistrationVersion == device.RegistrationVersion &&
                 x.FcmToken == device.FcmToken &&
                 x.UpdatedAt == device.UpdatedAt &&
                 x.IsActive)

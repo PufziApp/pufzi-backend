@@ -1,5 +1,4 @@
-﻿
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Pufzi.Contracts.Notifications.Requests;
 
@@ -29,4 +28,12 @@ public class RegisterDeviceRequest
     [Required]
     [RegularExpression("^(ro|en|hu)$")]
     public required string Language { get; set; }
+
+    /// <summary>
+    /// Versiunea monoton crescătoare a înregistrării
+    /// dispozitivului în cadrul sesiunii curente.
+    /// </summary>
+    [Required]
+    [Range(typeof(long), "1", "9223372036854775807")]
+    public required long RegistrationVersion { get; set; }
 }
