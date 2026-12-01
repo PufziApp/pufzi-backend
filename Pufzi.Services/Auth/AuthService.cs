@@ -193,10 +193,20 @@ public class AuthService : IAuthService
         var normalizedEmail =
             request.Email.Trim().ToLowerInvariant();
 
-        var user = await _dbContext.Users
-            .FirstOrDefaultAsync(
-                x => x.NormalizedEmail == normalizedEmail,
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
                 cancellationToken);
+
+        var user = await _dbContext.Users
+            .FromSqlInterpolated(
+                $"""
+            SELECT *
+            FROM "Users"
+            WHERE "NormalizedEmail" = {normalizedEmail}
+            FOR UPDATE
+            """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
 
         if (user is null ||
             string.IsNullOrWhiteSpace(user.PasswordHash) ||
@@ -220,24 +230,36 @@ public class AuthService : IAuthService
                 "Adresa de email nu a fost confirmată.");
         }
 
-        return await CreateAuthResponseAsync(
+        var response = await CreateAuthResponseAsync(
             user,
             request.RememberMe,
             cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
+
+        return response;
     }
 
     public async Task<AuthResponse> GoogleLoginAsync(
-        GoogleLoginRequest request,
-        CancellationToken cancellationToken = default)
+    GoogleLoginRequest request,
+    CancellationToken cancellationToken = default)
     {
         var googleUser =
             await _googleAuthService.ValidateIdTokenAsync(
                 request.IdToken,
                 cancellationToken);
 
+        var normalizedEmail =
+            googleUser.Email.Trim().ToLowerInvariant();
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
         var externalLogin =
             await _dbContext.ExternalLogins
-                .Include(x => x.User)
+                .AsNoTracking()
                 .FirstOrDefaultAsync(
                     x =>
                         x.Provider == ExternalLoginProvider.Google &&
@@ -246,26 +268,39 @@ public class AuthService : IAuthService
 
         if (externalLogin is not null)
         {
-            if (!externalLogin.User.IsActive)
+            var existingUser = await LockUserAsync(
+                externalLogin.UserId,
+                cancellationToken);
+
+            if (existingUser is null ||
+                !existingUser.IsActive ||
+                !existingUser.EmailConfirmed)
             {
                 throw new UnauthorizedAccessException(
-                    "Contul este dezactivat.");
+                    "Contul nu este eligibil pentru autentificare.");
             }
 
-            return await CreateAuthResponseAsync(
-                externalLogin.User,
-                rememberMe: true,
+            var existingResponse =
+                await CreateAuthResponseAsync(
+                    existingUser,
+                    rememberMe: true,
+                    cancellationToken);
+
+            await transaction.CommitAsync(
                 cancellationToken);
+
+            return existingResponse;
         }
 
-        var normalizedEmail =
-            googleUser.Email.Trim().ToLowerInvariant();
-
-        var user =
-            await _dbContext.Users
-                .FirstOrDefaultAsync(
-                    x => x.NormalizedEmail == normalizedEmail,
-                    cancellationToken);
+        var user = await _dbContext.Users
+            .FromSqlInterpolated(
+                $"""
+            SELECT *
+            FROM "Users"
+            WHERE "NormalizedEmail" = {normalizedEmail}
+            FOR UPDATE
+            """)
+            .SingleOrDefaultAsync(cancellationToken);
 
         var now = DateTime.UtcNow;
 
@@ -276,9 +311,11 @@ public class AuthService : IAuthService
                 Id = Guid.NewGuid(),
 
                 FirstName = googleUser.FirstName.Trim(),
+
                 LastName = googleUser.LastName.Trim(),
 
                 Email = googleUser.Email.Trim(),
+
                 NormalizedEmail = normalizedEmail,
 
                 PasswordHash = null,
@@ -286,9 +323,11 @@ public class AuthService : IAuthService
                 PlatformRole = PlatformRole.User,
 
                 EmailConfirmed = true,
+
                 IsActive = true,
 
                 CreatedAt = now,
+
                 UpdatedAt = now
             };
 
@@ -302,11 +341,43 @@ public class AuthService : IAuthService
                     "Contul este dezactivat.");
             }
 
-            if (!user.EmailConfirmed)
+            // Verificăm din nou asocierea după
+            // obținerea blocării utilizatorului.
+            externalLogin =
+                await _dbContext.ExternalLogins
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.Provider == ExternalLoginProvider.Google &&
+                            x.ProviderUserId == googleUser.Subject,
+                        cancellationToken);
+
+            if (externalLogin is not null)
             {
-                user.EmailConfirmed = true;
-                user.UpdatedAt = now;
+                if (externalLogin.UserId != user.Id ||
+                    !user.EmailConfirmed)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Asocierea contului Google este invalidă.");
+                }
+
+                var existingResponse =
+                    await CreateAuthResponseAsync(
+                        user,
+                        rememberMe: true,
+                        cancellationToken);
+
+                await transaction.CommitAsync(
+                    cancellationToken);
+
+                return existingResponse;
             }
+
+            // Nu asociem automat o identitate Google
+            // unui cont existent doar pe baza emailului.
+            throw new InvalidOperationException(
+                "Există deja un cont cu această adresă de email. " +
+                "Autentifică-te folosind metoda inițială.");
         }
 
         var googleLogin = new ExternalLogin
@@ -316,6 +387,7 @@ public class AuthService : IAuthService
             UserId = user.Id,
 
             Provider = ExternalLoginProvider.Google,
+
             ProviderUserId = googleUser.Subject,
 
             CreatedAt = now
@@ -326,10 +398,15 @@ public class AuthService : IAuthService
         await _dbContext.SaveChangesAsync(
             cancellationToken);
 
-        return await CreateAuthResponseAsync(
+        var response = await CreateAuthResponseAsync(
             user,
             rememberMe: true,
             cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
+
+        return response;
     }
 
     public async Task<AuthResponse> RefreshAsync(
@@ -345,33 +422,58 @@ public class AuthService : IAuthService
         var tokenHash =
             _tokenGenerator.HashToken(refreshToken);
 
-        var storedToken = await _dbContext.RefreshTokens
-            .Include(x => x.User)
-            .FirstOrDefaultAsync(
-                x => x.TokenHash == tokenHash,
+        var tokenOwner = await _dbContext.RefreshTokens
+            .AsNoTracking()
+            .Where(x => x.TokenHash == tokenHash)
+            .Select(x => new
+            {
+                x.UserId
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (tokenOwner is null)
+        {
+            throw new UnauthorizedAccessException(
+                "Refresh token invalid.");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
                 cancellationToken);
 
+        var user = await LockUserAsync(
+            tokenOwner.UserId,
+            cancellationToken);
+
+        if (user is null ||
+            !user.IsActive ||
+            !user.EmailConfirmed)
+        {
+            throw new UnauthorizedAccessException(
+                "Contul nu este eligibil pentru autentificare.");
+        }
+
+        var storedToken = await _dbContext.RefreshTokens
+            .FromSqlInterpolated(
+                $"""
+            SELECT *
+            FROM "RefreshTokens"
+            WHERE "TokenHash" = {tokenHash}
+            FOR UPDATE
+            """)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+
         if (storedToken is null ||
+            storedToken.UserId != user.Id ||
             storedToken.RevokedAt.HasValue ||
-            storedToken.ExpiresAt <= DateTime.UtcNow)
+            storedToken.ExpiresAt <= now ||
+            storedToken.SessionId == Guid.Empty)
         {
             throw new UnauthorizedAccessException(
                 "Refresh token invalid sau expirat.");
         }
-
-        if (!storedToken.User.IsActive)
-        {
-            throw new UnauthorizedAccessException(
-                "Contul este dezactivat.");
-        }
-
-        if (!storedToken.User.EmailConfirmed)
-        {
-            throw new UnauthorizedAccessException(
-                "Adresa de email nu este confirmată.");
-        }
-
-        var now = DateTime.UtcNow;
 
         var accessTokenExpiresAt =
             now.AddMinutes(
@@ -397,19 +499,17 @@ public class AuthService : IAuthService
         {
             Id = Guid.NewGuid(),
 
-            UserId =
-                storedToken.UserId,
+            UserId = user.Id,
 
-            TokenHash =
-                newRefreshTokenHash,
+            SessionId = storedToken.SessionId,
+
+            TokenHash = newRefreshTokenHash,
 
             CreatedAt = now,
 
-            ExpiresAt =
-                refreshTokenExpiresAt,
+            ExpiresAt = refreshTokenExpiresAt,
 
-            RememberMe =
-                storedToken.RememberMe
+            RememberMe = storedToken.RememberMe
         };
 
         _dbContext.RefreshTokens.Add(
@@ -417,18 +517,20 @@ public class AuthService : IAuthService
 
         var accessToken =
             GenerateAccessToken(
-                storedToken.User);
+                user,
+                storedToken.SessionId);
 
         await _dbContext.SaveChangesAsync(
             cancellationToken);
 
+        await transaction.CommitAsync(
+            cancellationToken);
+
         return new AuthResponse
         {
-            AccessToken =
-                accessToken,
+            AccessToken = accessToken,
 
-            RefreshToken =
-                newRefreshToken,
+            RefreshToken = newRefreshToken,
 
             AccessTokenExpiresAt =
                 accessTokenExpiresAt,
@@ -454,20 +556,64 @@ public class AuthService : IAuthService
             _tokenGenerator.HashToken(refreshToken);
 
         var storedToken = await _dbContext.RefreshTokens
-            .FirstOrDefaultAsync(
-                x => x.TokenHash == tokenHash,
-                cancellationToken);
+            .AsNoTracking()
+            .Where(x => x.TokenHash == tokenHash)
+            .Select(x => new
+            {
+                x.UserId,
+                x.SessionId
+            })
+            .SingleOrDefaultAsync(cancellationToken);
 
         if (storedToken is null ||
-            storedToken.RevokedAt.HasValue)
+            storedToken.SessionId == Guid.Empty)
         {
             return;
         }
 
-        storedToken.RevokedAt =
-            DateTime.UtcNow;
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
 
-        await _dbContext.SaveChangesAsync(
+        var user = await LockUserAsync(
+            storedToken.UserId,
+            cancellationToken);
+
+        if (user is null)
+        {
+            return;
+        }
+
+        var nowUtc = DateTime.UtcNow;
+
+        await _dbContext.RefreshTokens
+            .Where(x =>
+                x.UserId == storedToken.UserId &&
+                x.SessionId == storedToken.SessionId &&
+                x.RevokedAt == null)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.RevokedAt,
+                        (DateTime?)nowUtc),
+                cancellationToken);
+
+        await _dbContext.UserDevices
+            .Where(x =>
+                x.UserId == storedToken.UserId &&
+                x.SessionId == storedToken.SessionId &&
+                x.IsActive)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.IsActive,
+                        false)
+                    .SetProperty(
+                        x => x.UpdatedAt,
+                        nowUtc),
+                cancellationToken);
+
+        await transaction.CommitAsync(
             cancellationToken);
     }
 
@@ -543,8 +689,7 @@ public class AuthService : IAuthService
             request.Password,
             request.ConfirmPassword);
 
-        if (string.IsNullOrWhiteSpace(
-                request.Token))
+        if (string.IsNullOrWhiteSpace(request.Token))
         {
             throw new InvalidOperationException(
                 "Tokenul este invalid.");
@@ -554,48 +699,109 @@ public class AuthService : IAuthService
             _tokenGenerator.HashToken(
                 request.Token);
 
-        var userToken =
-            await _dbContext.UserTokens
-                .Include(x => x.User)
-                .FirstOrDefaultAsync(
-                    x =>
-                        x.TokenHash == tokenHash &&
-                        x.Type == UserTokenType.PasswordReset,
-                    cancellationToken);
+        var tokenOwner = await _dbContext.UserTokens
+            .AsNoTracking()
+            .Where(x =>
+                x.TokenHash == tokenHash &&
+                x.Type == UserTokenType.PasswordReset)
+            .Select(x => new
+            {
+                x.UserId
+            })
+            .SingleOrDefaultAsync(cancellationToken);
 
-        if (userToken is null ||
-            userToken.UsedAt.HasValue ||
-            userToken.ExpiresAt <= DateTime.UtcNow)
+        if (tokenOwner is null)
         {
             throw new InvalidOperationException(
                 "Linkul de resetare este invalid sau a expirat.");
         }
 
-        var now = DateTime.UtcNow;
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
 
-        userToken.User.PasswordHash =
+        var user = await LockUserAsync(
+            tokenOwner.UserId,
+            cancellationToken);
+
+        if (user is null || !user.IsActive)
+        {
+            throw new InvalidOperationException(
+                "Linkul de resetare este invalid sau a expirat.");
+        }
+
+        var userToken = await _dbContext.UserTokens
+            .SingleOrDefaultAsync(
+                x =>
+                    x.TokenHash == tokenHash &&
+                    x.UserId == user.Id &&
+                    x.Type == UserTokenType.PasswordReset,
+                cancellationToken);
+
+        var nowUtc = DateTime.UtcNow;
+
+        if (userToken is null ||
+            userToken.UsedAt.HasValue ||
+            userToken.ExpiresAt <= nowUtc)
+        {
+            throw new InvalidOperationException(
+                "Linkul de resetare este invalid sau a expirat.");
+        }
+
+        var passwordHash =
             _passwordHasher.Hash(
                 request.Password);
 
-        userToken.User.UpdatedAt = now;
-        userToken.UsedAt = now;
+        await _dbContext.Users
+            .Where(x => x.Id == user.Id)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.PasswordHash,
+                        passwordHash)
+                    .SetProperty(
+                        x => x.UpdatedAt,
+                        nowUtc),
+                cancellationToken);
 
-        var activeRefreshTokens =
-            await _dbContext.RefreshTokens
-                .Where(x =>
-                    x.UserId == userToken.UserId &&
-                    x.RevokedAt == null)
-                .ToListAsync(
-                    cancellationToken);
+        await _dbContext.UserTokens
+            .Where(x =>
+                x.UserId == user.Id &&
+                x.Type == UserTokenType.PasswordReset &&
+                x.UsedAt == null)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.UsedAt,
+                        (DateTime?)nowUtc),
+                cancellationToken);
 
-        foreach (var activeRefreshToken
-                 in activeRefreshTokens)
-        {
-            activeRefreshToken.RevokedAt =
-                now;
-        }
+        await _dbContext.RefreshTokens
+            .Where(x =>
+                x.UserId == user.Id &&
+                x.RevokedAt == null)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.RevokedAt,
+                        (DateTime?)nowUtc),
+                cancellationToken);
 
-        await _dbContext.SaveChangesAsync(
+        await _dbContext.UserDevices
+            .Where(x =>
+                x.UserId == user.Id &&
+                x.IsActive)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.IsActive,
+                        false)
+                    .SetProperty(
+                        x => x.UpdatedAt,
+                        nowUtc),
+                cancellationToken);
+
+        await transaction.CommitAsync(
             cancellationToken);
     }
 
@@ -606,6 +812,8 @@ public class AuthService : IAuthService
     {
         var now = DateTime.UtcNow;
 
+        var sessionId = Guid.NewGuid();
+
         var accessTokenExpiresAt =
             now.AddMinutes(
                 GetAccessTokenExpirationMinutes());
@@ -615,7 +823,9 @@ public class AuthService : IAuthService
                 GetRefreshTokenExpirationDays());
 
         var accessToken =
-            GenerateAccessToken(user);
+            GenerateAccessToken(
+                user,
+                sessionId);
 
         var refreshToken =
             _tokenGenerator.GenerateToken();
@@ -627,6 +837,9 @@ public class AuthService : IAuthService
 
                 UserId =
                     user.Id,
+
+                SessionId =
+                    sessionId,
 
                 TokenHash =
                     _tokenGenerator.HashToken(
@@ -667,14 +880,34 @@ public class AuthService : IAuthService
         };
     }
 
+    private async Task<User?> LockUserAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Users
+            .FromSqlInterpolated(
+                $"""
+            SELECT *
+            FROM "Users"
+            WHERE "Id" = {userId}
+            FOR UPDATE
+            """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     private string GenerateAccessToken(
-        User user)
+        User user,
+        Guid sessionId)
     {
         return _jwtService.GenerateAccessToken(
             new JwtUserData
             {
                 UserId =
                     user.Id,
+
+                SessionId =
+                    sessionId,
 
                 Email =
                     user.Email,

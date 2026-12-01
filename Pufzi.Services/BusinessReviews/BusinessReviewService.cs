@@ -6,16 +6,21 @@ using Pufzi.Contracts.Responses.BusinessReviews;
 using Pufzi.Data.Database;
 using Pufzi.Data.Database.Entities;
 using Pufzi.Data.Database.Enums;
+using Pufzi.Services.Notifications;
 
 namespace Pufzi.Services.BusinessReviews;
 
 public partial class BusinessReviewService : IBusinessReviewService
 {
     private readonly PufziDbContext _dbContext;
+    private readonly INotificationPublisher _notificationPublisher;
 
-    public BusinessReviewService(PufziDbContext dbContext)
+    public BusinessReviewService(
+        PufziDbContext dbContext,
+        INotificationPublisher notificationPublisher)
     {
         _dbContext = dbContext;
+        _notificationPublisher = notificationPublisher;
     }
 
     public async Task<BusinessReviewResponse> CreateReviewAsync(
@@ -81,11 +86,26 @@ public partial class BusinessReviewService : IBusinessReviewService
             UpdatedAt = nowUtc
         };
 
+        await using var transaction =
+    await _dbContext.Database.BeginTransactionAsync(
+        cancellationToken);
+
         _dbContext.BusinessReviews.Add(review);
 
         try
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+
+            await PublishReviewCreatedNotificationAsync(
+                review,
+                cancellationToken);
+
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+
+            await transaction.CommitAsync(
+                cancellationToken);
         }
         catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException
@@ -94,6 +114,9 @@ public partial class BusinessReviewService : IBusinessReviewService
                 ConstraintName: "IX_BusinessReviews_BookingId"
             })
         {
+            await transaction.RollbackAsync(
+                cancellationToken);
+
             throw new InvalidOperationException(
                 "Această rezervare are deja o recenzie.");
         }

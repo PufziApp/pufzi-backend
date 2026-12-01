@@ -10,6 +10,7 @@ using Pufzi.Infrastructure.Configuration;
 using Pufzi.Infrastructure.Email;
 using Pufzi.Infrastructure.Security;
 using Pufzi.Services.Businesses;
+using Pufzi.Services.Notifications;
 
 namespace Pufzi.Services.Team;
 
@@ -22,19 +23,22 @@ public class TeamInvitationService : ITeamInvitationService
     private readonly ISecureTokenService _secureTokenService;
     private readonly IEmailService _emailService;
     private readonly FrontendOptions _frontendOptions;
+    private readonly INotificationPublisher _notificationPublisher;
 
     public TeamInvitationService(
         PufziDbContext dbContext,
         IBusinessAccessService businessAccess,
         ISecureTokenService secureTokenService,
         IEmailService emailService,
-        IOptions<FrontendOptions> frontendOptions)
+        IOptions<FrontendOptions> frontendOptions,
+        INotificationPublisher notificationPublisher)
     {
         _dbContext = dbContext;
         _businessAccess = businessAccess;
         _secureTokenService = secureTokenService;
         _emailService = emailService;
         _frontendOptions = frontendOptions.Value;
+        _notificationPublisher = notificationPublisher;
     }
 
     public async Task<IReadOnlyCollection<BusinessInvitationResponse>> GetAllAsync(
@@ -138,35 +142,46 @@ public class TeamInvitationService : ITeamInvitationService
             ExpiresAt = now.Add(InvitationLifetime)
         };
 
-        _dbContext.BusinessInvitations.Add(invitation);
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
         var invitationUrl =
             $"{_frontendOptions.WebUrl.TrimEnd('/')}" +
             $"/invite?token={Uri.EscapeDataString(token)}";
 
-        try
-        {
-            await _emailService.SendAsync(
-                email,
-                $"🐾 {business.Name} te-a invitat în echipa sa pe Pufzi",
-                BuildInvitationEmail(
-                    business.Name,
-                    role,
-                    invitationUrl,
-                    invitation.ExpiresAt),
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
                 cancellationToken);
-        }
-        catch
+
+        _dbContext.BusinessInvitations.Add(invitation);
+
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        if (existingUser is not null &&
+            existingUser.IsActive &&
+            existingUser.EmailConfirmed &&
+            existingUser.Id != userId)
         {
-            _dbContext.BusinessInvitations.Remove(invitation);
+            await PublishTeamInvitationNotificationAsync(
+                invitation,
+                existingUser.Id,
+                business.Name,
+                cancellationToken);
 
             await _dbContext.SaveChangesAsync(
-                CancellationToken.None);
-
-            throw;
+                cancellationToken);
         }
+
+        await _emailService.SendAsync(
+            email,
+            $"🐾 {business.Name} te-a invitat în echipa sa pe Pufzi",
+            BuildInvitationEmail(
+                business.Name,
+                role,
+                invitationUrl,
+                invitation.ExpiresAt),
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
 
         return MapResponse(invitation);
     }
@@ -328,6 +343,38 @@ public class TeamInvitationService : ITeamInvitationService
         invitation.RevokedAt = DateTime.UtcNow;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Publică o notificare către utilizatorul invitat
+    /// să se alăture echipei unui salon.
+    /// </summary>
+    private async Task PublishTeamInvitationNotificationAsync(
+        BusinessInvitation invitation,
+        Guid recipientUserId,
+        string businessName,
+        CancellationToken cancellationToken)
+    {
+        await _notificationPublisher.PublishAsync(
+            new NotificationPublishRequest
+            {
+                UserId = recipientUserId,
+
+                Type = NotificationType.TeamInvitationReceived,
+
+                IdempotencyKey =
+                    $"team-invitation:{invitation.Id}:received",
+
+                BusinessId = invitation.BusinessId,
+
+                Data = new Dictionary<string, string>
+                {
+                    ["businessName"] = businessName,
+
+                    ["invitationId"] = invitation.Id.ToString()
+                }
+            },
+            cancellationToken);
     }
 
     private static void EnsureInvitationCanBeUsed(

@@ -1,5 +1,4 @@
-﻿
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Pufzi.Contracts.Requests.Bookings;
@@ -191,12 +190,21 @@ public partial class BookingService
             CreatedAt = nowUtc
         });
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        await PublishSalonNotificationAsync(
+            booking,
+            userId,
+            NotificationType.BookingChangeRequested,
+            $"change-requested:{changeRequest.Id}",
+            cancellationToken);
+
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
 
         return response;
     }
-
 
     public async Task ApproveBookingChangeRequestAsync(
         Guid userId,
@@ -371,8 +379,6 @@ public partial class BookingService
                 .Select(x => x.AppointmentId)
                 .ToList();
 
-            // Eliberăm temporar intervalele vechi.
-            // Rollback le restaurează dacă aprobarea eșuează.
             await _dbContext.AppointmentSlots
                 .Where(x => changedAppointmentIds.Contains(x.AppointmentId))
                 .ExecuteDeleteAsync(cancellationToken);
@@ -447,9 +453,17 @@ public partial class BookingService
                     CreatedAt = nowUtc
                 });
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await PublishCustomerNotificationAsync(
+                booking,
+                NotificationType.BookingChangeApproved,
+                $"change-approved:{changeRequest.Id}",
+                cancellationToken);
 
-            await transaction.CommitAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+
+            await transaction.CommitAsync(
+                cancellationToken);
         }
         catch (Exception exception)
             when (
@@ -545,8 +559,17 @@ public partial class BookingService
             CreatedAt = nowUtc
         });
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        await PublishCustomerNotificationAsync(
+            booking,
+            NotificationType.BookingChangeRejected,
+            $"change-rejected:{changeRequest.Id}",
+            cancellationToken);
+
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
     }
 
     private async Task RequireBookingReviewerAsync(
