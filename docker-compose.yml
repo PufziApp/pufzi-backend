@@ -45,6 +45,8 @@ services:
 
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=pufzi;Username=postgres;Password=${POSTGRES_PASSWORD}
 
+      Messaging__InitializeMemberships: "false"
+
       Jwt__Issuer: ${JWT_ISSUER}
       Jwt__Audience: ${JWT_AUDIENCE}
       Jwt__SigningKey: ${JWT_SIGNING_KEY}

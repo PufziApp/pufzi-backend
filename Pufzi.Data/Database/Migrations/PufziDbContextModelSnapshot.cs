@@ -951,6 +951,525 @@ namespace Pufzi.Data.Database.Migrations
                     b.ToTable("BusinessWorkingHours", (string)null);
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReplyToMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SenderBusinessMembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SenderType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SenderUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId", "ReplyToMessageId");
+
+                    b.HasIndex("ConversationId", "Sequence")
+                        .IsUnique();
+
+                    b.HasIndex("SenderBusinessMembershipId", "CreatedAt");
+
+                    b.HasIndex("SenderUserId", "CreatedAt");
+
+                    b.HasIndex("ConversationId", "SenderBusinessMembershipId", "ClientMessageId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ChatMessages_Member_ClientMessageId")
+                        .HasFilter("\"SenderType\" = 2");
+
+                    b.HasIndex("ConversationId", "SenderUserId", "ClientMessageId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ChatMessages_Customer_ClientMessageId")
+                        .HasFilter("\"SenderType\" = 1");
+
+                    b.ToTable("ChatMessages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatMessages_ClientMessageId", "\"ClientMessageId\" <>\r\n'00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("CK_ChatMessages_Content", "\"Content\" IS NULL\r\nOR\r\nchar_length(btrim(\"Content\")) > 0");
+
+                            t.HasCheckConstraint("CK_ChatMessages_Dates", "(\"EditedAt\" IS NULL OR \"EditedAt\" >= \"CreatedAt\")\r\nAND\r\n(\"DeletedAt\" IS NULL OR \"DeletedAt\" >= \"CreatedAt\")\r\nAND\r\n(\r\n    \"DeletedAt\" IS NULL\r\n    OR \"EditedAt\" IS NULL\r\n    OR \"DeletedAt\" >= \"EditedAt\"\r\n)");
+
+                            t.HasCheckConstraint("CK_ChatMessages_DeletedContent", "\"DeletedAt\" IS NULL OR \"Content\" IS NULL");
+
+                            t.HasCheckConstraint("CK_ChatMessages_ReplyToSelf", "\"ReplyToMessageId\" IS NULL\r\nOR\r\n\"ReplyToMessageId\" <> \"Id\"");
+
+                            t.HasCheckConstraint("CK_ChatMessages_SenderMembership", "(\"SenderType\" = 1 AND \"SenderBusinessMembershipId\" IS NULL)\r\nOR\r\n(\"SenderType\" = 2 AND \"SenderBusinessMembershipId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ChatMessages_SenderType", "\"SenderType\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ChatMessages_Sequence", "\"Sequence\" > 0");
+
+                            t.HasCheckConstraint("CK_ChatMessages_Version", "\"Version\" >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatMessageAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("BlobDeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("BlobName")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<Guid?>("ChatMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Sha256Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UploadedByBusinessMembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("UploadedByType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UploadedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ValidatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlobName")
+                        .IsUnique();
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("IX_ChatMessageAttachments_PendingBlobDeletion")
+                        .HasFilter("\"Status\" = 5\r\nAND \"BlobDeletedAt\" IS NULL");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("IX_ChatMessageAttachments_PendingExpiration")
+                        .HasFilter("\"ChatMessageId\" IS NULL\r\nAND \"Status\" <> 5\r\nAND \"ExpiresAt\" IS NOT NULL");
+
+                    b.HasIndex("UploadedByBusinessMembershipId");
+
+                    b.HasIndex("ConversationId", "ChatMessageId");
+
+                    b.HasIndex("UploadedByUserId", "Status", "CreatedAt");
+
+                    b.ToTable("ChatMessageAttachments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_BlobDeletedState", "\"BlobDeletedAt\" IS NULL\r\nOR\r\n(\r\n    \"Status\" = 5\r\n    AND \"DeletedAt\" IS NOT NULL\r\n    AND \"BlobDeletedAt\" >= \"DeletedAt\"\r\n)");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_BlobName", "char_length(btrim(\"BlobName\")) > 0");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_Dates", "\"UpdatedAt\" >= \"CreatedAt\"\r\nAND\r\n(\"UploadedAt\" IS NULL OR \"UploadedAt\" >= \"CreatedAt\")\r\nAND\r\n(\r\n    \"ValidatedAt\" IS NULL\r\n    OR\r\n    (\r\n        \"UploadedAt\" IS NOT NULL\r\n        AND \"ValidatedAt\" >= \"UploadedAt\"\r\n    )\r\n)\r\nAND\r\n(\"DeletedAt\" IS NULL OR \"DeletedAt\" >= \"CreatedAt\")\r\nAND\r\n(\"ExpiresAt\" IS NULL OR \"ExpiresAt\" >= \"CreatedAt\")");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_DeletedState", "(\"Status\" = 5 AND \"DeletedAt\" IS NOT NULL)\r\nOR\r\n(\"Status\" <> 5 AND \"DeletedAt\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_Expiration", "(\r\n    \"ChatMessageId\" IS NOT NULL\r\n    AND \"ExpiresAt\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"ChatMessageId\" IS NULL\r\n    AND\r\n    (\"ExpiresAt\" IS NOT NULL OR \"Status\" = 5)\r\n)");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_Membership", "(\"UploadedByType\" = 1 AND \"UploadedByBusinessMembershipId\" IS NULL)\r\nOR\r\n(\"UploadedByType\" = 2 AND \"UploadedByBusinessMembershipId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_MessageState", "\"ChatMessageId\" IS NULL\r\nOR\r\n\"Status\" IN (3, 5)");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_OriginalFileName", "char_length(btrim(\"OriginalFileName\")) > 0");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_ReadyState", "\"Status\" <> 3\r\nOR\r\n(\r\n    \"UploadedAt\" IS NOT NULL\r\n    AND \"ValidatedAt\" IS NOT NULL\r\n    AND \"Sha256Hash\" IS NOT NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_Sha256Hash", "\"Sha256Hash\" IS NULL\r\nOR\r\n\"Sha256Hash\" ~ '^[0-9a-fA-F]{64}$'");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_SizeBytes", "\"SizeBytes\" > 0");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_Status", "\"Status\" IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_Type", "\"Type\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_UploadState", "\"Status\" NOT IN (2, 3)\r\nOR\r\n\"UploadedAt\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ChatMessageAttachments_UploadedByType", "\"UploadedByType\" IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatMessageReaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BusinessMembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChatMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Emoji")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("ParticipantType")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessMembershipId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ChatMessageId", "BusinessMembershipId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ChatMessageReactions_BusinessMember")
+                        .HasFilter("\"ParticipantType\" = 2");
+
+                    b.HasIndex("ChatMessageId", "Emoji");
+
+                    b.HasIndex("ChatMessageId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ChatMessageReactions_Customer")
+                        .HasFilter("\"ParticipantType\" = 1");
+
+                    b.ToTable("ChatMessageReactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatMessageReactions_Dates", "\"UpdatedAt\" >= \"CreatedAt\"");
+
+                            t.HasCheckConstraint("CK_ChatMessageReactions_Emoji", "char_length(btrim(\"Emoji\")) > 0");
+
+                            t.HasCheckConstraint("CK_ChatMessageReactions_Membership", "(\"ParticipantType\" = 1 AND \"BusinessMembershipId\" IS NULL)\r\nOR\r\n(\"ParticipantType\" = 2 AND \"BusinessMembershipId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ChatMessageReactions_ParticipantType", "\"ParticipantType\" IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatOutbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("AvailableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ChatMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DataJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<DateTime?>("FailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("LockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NotificationsProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SignalRProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FailedAt")
+                        .HasFilter("\"FailedAt\" IS NOT NULL");
+
+                    b.HasIndex("ProcessedAt")
+                        .HasFilter("\"ProcessedAt\" IS NOT NULL");
+
+                    b.HasIndex("AvailableAt", "LockedUntil")
+                        .HasDatabaseName("IX_ChatOutbox_Pending")
+                        .HasFilter("\"ProcessedAt\" IS NULL\r\nAND \"FailedAt\" IS NULL");
+
+                    b.HasIndex("ConversationId", "ChatMessageId");
+
+                    b.HasIndex("ConversationId", "CreatedAt");
+
+                    b.ToTable("ChatOutbox", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatOutbox_AttemptCount", "\"AttemptCount\" >= 0");
+
+                            t.HasCheckConstraint("CK_ChatOutbox_DataJson", "jsonb_typeof(\"DataJson\") = 'object'");
+
+                            t.HasCheckConstraint("CK_ChatOutbox_Dates", "\"AvailableAt\" >= \"CreatedAt\"\r\nAND\r\n(\"ProcessedAt\" IS NULL OR \"ProcessedAt\" >= \"CreatedAt\")\r\nAND\r\n(\"FailedAt\" IS NULL OR \"FailedAt\" >= \"CreatedAt\")\r\nAND\r\n(\"SignalRProcessedAt\" IS NULL OR \"SignalRProcessedAt\" >= \"CreatedAt\")\r\nAND\r\n(\"NotificationsProcessedAt\" IS NULL OR \"NotificationsProcessedAt\" >= \"CreatedAt\")\r\nAND\r\n(\r\n    \"ProcessedAt\" IS NULL\r\n    OR\r\n    (\r\n        \"ProcessedAt\" >= \"SignalRProcessedAt\"\r\n        AND \"ProcessedAt\" >= \"NotificationsProcessedAt\"\r\n    )\r\n)");
+
+                            t.HasCheckConstraint("CK_ChatOutbox_LockPair", "(\"LockId\" IS NULL AND \"LockedUntil\" IS NULL)\r\nOR\r\n(\"LockId\" IS NOT NULL AND \"LockedUntil\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ChatOutbox_MessageRequired", "\"Type\" NOT IN (2, 3, 4, 6, 7)\r\nOR\r\n\"ChatMessageId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ChatOutbox_ProcessedState", "\"ProcessedAt\" IS NULL\r\nOR\r\n(\r\n    \"SignalRProcessedAt\" IS NOT NULL\r\n    AND \"NotificationsProcessedAt\" IS NOT NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_ChatOutbox_TerminalLock", "(\r\n    \"ProcessedAt\" IS NULL\r\n    AND \"FailedAt\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"LockId\" IS NULL\r\n    AND \"LockedUntil\" IS NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_ChatOutbox_TerminalState", "\"ProcessedAt\" IS NULL\r\nOR\r\n\"FailedAt\" IS NULL");
+
+                            t.HasCheckConstraint("CK_ChatOutbox_Type", "\"Type\" BETWEEN 1 AND 8");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Conversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CustomerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LastMessageAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LastMessageSequence")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Conversations_BusinessTeam")
+                        .HasFilter("\"Type\" = 2");
+
+                    b.HasIndex("BusinessId", "CustomerUserId")
+                        .IsUnique()
+                        .HasFilter("\"Type\" = 1");
+
+                    b.HasIndex("BusinessId", "LastMessageAt", "Id");
+
+                    b.HasIndex("CustomerUserId", "LastMessageAt", "Id");
+
+                    b.ToTable("Conversations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Conversations_Customer", "(\"Type\" = 1 AND \"CustomerUserId\" IS NOT NULL)\r\nOR\r\n(\"Type\" = 2 AND \"CustomerUserId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Conversations_Dates", "\"UpdatedAt\" >= \"CreatedAt\"\r\nAND\r\n(\"LastMessageAt\" IS NULL OR \"LastMessageAt\" >= \"CreatedAt\")");
+
+                            t.HasCheckConstraint("CK_Conversations_LastMessage", "(\"LastMessageSequence\" = 0 AND \"LastMessageAt\" IS NULL)\r\nOR\r\n(\"LastMessageSequence\" > 0 AND \"LastMessageAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Conversations_LastMessageSequence", "\"LastMessageSequence\" >= 0");
+
+                            t.HasCheckConstraint("CK_Conversations_Type", "\"Type\" IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ConversationParticipant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BusinessMembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsMuted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LastReadSequence")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.Property<DateTime?>("LeftAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("VisibleFromSequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessMembershipId", "IsActive");
+
+                    b.HasIndex("ConversationId", "BusinessMembershipId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ConversationParticipants_BusinessMember")
+                        .HasFilter("\"Type\" = 2");
+
+                    b.HasIndex("ConversationId", "IsActive");
+
+                    b.HasIndex("ConversationId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ConversationParticipants_Customer")
+                        .HasFilter("\"Type\" = 1");
+
+                    b.HasIndex("UserId", "IsActive", "IsArchived");
+
+                    b.ToTable("ConversationParticipants", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConversationParticipants_ActiveState", "(\"IsActive\" = TRUE AND \"LeftAt\" IS NULL)\r\nOR\r\n(\"IsActive\" = FALSE AND \"LeftAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ConversationParticipants_Dates", "\"UpdatedAt\" >= \"JoinedAt\"\r\nAND\r\n(\"LeftAt\" IS NULL OR \"LeftAt\" >= \"JoinedAt\")\r\nAND\r\n(\"LastReadAt\" IS NULL OR \"LastReadAt\" >= \"JoinedAt\")");
+
+                            t.HasCheckConstraint("CK_ConversationParticipants_LastReadSequence", "\"LastReadSequence\" >= 0\r\nAND\r\n\"LastReadSequence\" >= \"VisibleFromSequence\" - 1");
+
+                            t.HasCheckConstraint("CK_ConversationParticipants_Membership", "(\"Type\" = 1 AND \"BusinessMembershipId\" IS NULL)\r\nOR\r\n(\"Type\" = 2 AND \"BusinessMembershipId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ConversationParticipants_Type", "\"Type\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ConversationParticipants_VisibleFromSequence", "\"VisibleFromSequence\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.EmployeeLeaveBalance", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1913,6 +2432,115 @@ namespace Pufzi.Data.Database.Migrations
                     b.ToTable("UserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.WebPushSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeactivatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<string>("EndpointHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasDefaultValue("ro");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastSuccessfulPushAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<long>("RegistrationVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeactivatedAt")
+                        .HasFilter("\"IsActive\" = FALSE");
+
+                    b.HasIndex("EndpointHash")
+                        .IsUnique();
+
+                    b.HasIndex("ExpiresAt")
+                        .HasFilter("\"IsActive\" = TRUE\r\nAND \"ExpiresAt\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "IsActive");
+
+                    b.HasIndex("UserId", "SessionId", "IsActive");
+
+                    b.ToTable("WebPushSubscriptions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_ActiveState", "(\"IsActive\" = TRUE AND \"DeactivatedAt\" IS NULL)\r\nOR\r\n(\"IsActive\" = FALSE AND \"DeactivatedAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_Auth", "char_length(btrim(\"Auth\")) > 0");
+
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_Dates", "\"UpdatedAt\" >= \"CreatedAt\"\r\nAND\r\n(\"LastSeenAt\" IS NULL OR \"LastSeenAt\" >= \"CreatedAt\")\r\nAND\r\n(\r\n    \"LastSuccessfulPushAt\" IS NULL\r\n    OR \"LastSuccessfulPushAt\" >= \"CreatedAt\"\r\n)\r\nAND\r\n(\r\n    \"DeactivatedAt\" IS NULL\r\n    OR \"DeactivatedAt\" >= \"CreatedAt\"\r\n)");
+
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_Endpoint", "\"Endpoint\" LIKE 'https://%'");
+
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_EndpointHash", "\"EndpointHash\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_Language", "\"Language\" IN ('ro', 'en', 'hu')");
+
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_P256dh", "char_length(btrim(\"P256dh\")) > 0");
+
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_RegistrationVersion", "\"RegistrationVersion\" >= 0");
+
+                            t.HasCheckConstraint("CK_WebPushSubscriptions_SessionId", "\"SessionId\" <>\r\n'00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.AnimalBreed", b =>
                 {
                     b.HasOne("Pufzi.Data.Database.Entities.AnimalSpecies", "AnimalSpecies")
@@ -2200,6 +2828,163 @@ namespace Pufzi.Data.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("Business");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatMessage", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Conversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.BusinessMembership", "SenderBusinessMembership")
+                        .WithMany()
+                        .HasForeignKey("SenderBusinessMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "SenderUser")
+                        .WithMany()
+                        .HasForeignKey("SenderUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.ChatMessage", "ReplyToMessage")
+                        .WithMany()
+                        .HasForeignKey("ConversationId", "ReplyToMessageId")
+                        .HasPrincipalKey("ConversationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("ReplyToMessage");
+
+                    b.Navigation("SenderBusinessMembership");
+
+                    b.Navigation("SenderUser");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatMessageAttachment", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.BusinessMembership", "UploadedByBusinessMembership")
+                        .WithMany()
+                        .HasForeignKey("UploadedByBusinessMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "UploadedByUser")
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.ChatMessage", "ChatMessage")
+                        .WithMany("Attachments")
+                        .HasForeignKey("ConversationId", "ChatMessageId")
+                        .HasPrincipalKey("ConversationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ChatMessage");
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("UploadedByBusinessMembership");
+
+                    b.Navigation("UploadedByUser");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatMessageReaction", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.BusinessMembership", "BusinessMembership")
+                        .WithMany()
+                        .HasForeignKey("BusinessMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.ChatMessage", "ChatMessage")
+                        .WithMany("Reactions")
+                        .HasForeignKey("ChatMessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BusinessMembership");
+
+                    b.Navigation("ChatMessage");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatOutbox", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.ChatMessage", "ChatMessage")
+                        .WithMany()
+                        .HasForeignKey("ConversationId", "ChatMessageId")
+                        .HasPrincipalKey("ConversationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ChatMessage");
+
+                    b.Navigation("Conversation");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Conversation", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "CustomerUser")
+                        .WithMany()
+                        .HasForeignKey("CustomerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Business");
+
+                    b.Navigation("CustomerUser");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ConversationParticipant", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.BusinessMembership", "BusinessMembership")
+                        .WithMany()
+                        .HasForeignKey("BusinessMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.Conversation", "Conversation")
+                        .WithMany("Participants")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BusinessMembership");
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Pufzi.Data.Database.Entities.EmployeeLeaveBalance", b =>
@@ -2495,6 +3280,17 @@ namespace Pufzi.Data.Database.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.WebPushSubscription", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.AnimalBreed", b =>
                 {
                     b.Navigation("Pets");
@@ -2569,6 +3365,20 @@ namespace Pufzi.Data.Database.Migrations
                     b.Navigation("ServicePackages");
 
                     b.Navigation("WorkingHours");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ChatMessage", b =>
+                {
+                    b.Navigation("Attachments");
+
+                    b.Navigation("Reactions");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Conversation", b =>
+                {
+                    b.Navigation("Messages");
+
+                    b.Navigation("Participants");
                 });
 
             modelBuilder.Entity("Pufzi.Data.Database.Entities.LeaveRequest", b =>

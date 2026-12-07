@@ -6,6 +6,7 @@ using Pufzi.Data.Database;
 using Pufzi.Data.Database.Entities;
 using Pufzi.Data.Database.Enums;
 using Pufzi.Infrastructure.Storage;
+using Pufzi.Services.Messaging;
 
 namespace Pufzi.Services.Businesses;
 
@@ -14,15 +15,18 @@ public class BusinessService : IBusinessService
     private readonly PufziDbContext _dbContext;
     private readonly IBlobStorageService _blobStorage;
     private readonly IBusinessAccessService _businessAccess;
+    private readonly IChatMembershipService _chatMembershipService;
 
     public BusinessService(
         PufziDbContext dbContext,
         IBlobStorageService blobStorage,
-        IBusinessAccessService businessAccess)
+        IBusinessAccessService businessAccess,
+        IChatMembershipService chatMembershipService)
     {
         _dbContext = dbContext;
         _blobStorage = blobStorage;
         _businessAccess = businessAccess;
+        _chatMembershipService = chatMembershipService;
     }
 
     public async Task<BusinessResponse> CreateAsync(
@@ -56,6 +60,10 @@ public class BusinessService : IBusinessService
             throw new UnauthorizedAccessException(
                 "Utilizatorul nu este valid.");
         }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
 
         var slug = await GenerateUniqueSlugAsync(
             name,
@@ -100,6 +108,14 @@ public class BusinessService : IBusinessService
         _dbContext.BusinessMemberships.Add(membership);
 
         await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await _chatMembershipService
+            .SynchronizeMembershipAsync(
+                membership,
+                cancellationToken);
+
+        await transaction.CommitAsync(
             cancellationToken);
 
         return MapBusiness(

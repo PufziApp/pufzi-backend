@@ -26,6 +26,8 @@ using Pufzi.Services.Bookings.Reminders;
 using Pufzi.Services.Businesses;
 using Pufzi.Services.BusinessReviews;
 using Pufzi.Services.Leave;
+using Pufzi.Services.Messaging;
+using Pufzi.Services.Messaging.Outbox;
 using Pufzi.Services.Notifications;
 using Pufzi.Services.Pets;
 using Pufzi.Services.Salons;
@@ -380,6 +382,29 @@ builder.Services.AddScoped<
     IBookingReminderService,
     BookingReminderService>();
 
+builder.Services.AddScoped<
+    IChatAccessService,
+    ChatAccessService>();
+
+builder.Services.AddScoped<
+    IChatOutboxWriter,
+    ChatOutboxWriter>();
+
+builder.Services.AddScoped<
+    IConversationService,
+    ConversationService>();
+
+builder.Services.AddScoped<
+    IChatCustomerSearchService,
+    ChatCustomerSearchService>();
+
+builder.Services.AddScoped<
+    IChatMembershipService,
+    ChatMembershipService>();
+
+builder.Services.AddScoped<
+    ChatMembershipInitializationService>();
+
 builder.Services.Configure<FirebaseOptions>(
     builder.Configuration.GetSection(
         FirebaseOptions.SectionName));
@@ -508,6 +533,30 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>(
+        "Messaging:InitializeMemberships"))
+{
+    app.Logger.LogInformation(
+        "Starting Messaging membership initialization.");
+
+    await using var scope =
+        app.Services.CreateAsyncScope();
+
+    var initializationService =
+        scope.ServiceProvider
+            .GetRequiredService<
+                ChatMembershipInitializationService>();
+
+    var synchronizedBusinesses =
+        await initializationService.InitializeAsync(
+            app.Lifetime.ApplicationStopping);
+
+    app.Logger.LogInformation(
+        "Messaging membership initialization completed. " +
+        "Synchronized businesses: {BusinessCount}.",
+        synchronizedBusinesses);
+}
 
 if (firebaseOptions.Enabled)
 {

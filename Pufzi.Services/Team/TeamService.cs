@@ -8,6 +8,7 @@ using Pufzi.Data.Database.Entities;
 using Pufzi.Data.Database.Enums;
 using Pufzi.Infrastructure.Storage;
 using Pufzi.Services.Businesses;
+using Pufzi.Services.Messaging;
 
 namespace Pufzi.Services.Team;
 
@@ -16,22 +17,25 @@ public class TeamService : ITeamService
     private readonly PufziDbContext _dbContext;
     private readonly IBusinessAccessService _businessAccess;
     private readonly IBlobStorageService _blobStorage;
+    private readonly IChatMembershipService _chatMembershipService;
 
     public TeamService(
         PufziDbContext dbContext,
         IBusinessAccessService businessAccess,
-        IBlobStorageService blobStorage)
+        IBlobStorageService blobStorage,
+        IChatMembershipService chatMembershipService)
     {
         _dbContext = dbContext;
         _businessAccess = businessAccess;
         _blobStorage = blobStorage;
+        _chatMembershipService = chatMembershipService;
     }
 
     public async Task<PagedResponse<TeamMemberResponse>> GetAllAsync(
-    Guid userId,
-    Guid businessId,
-    PaginationRequest request,
-    CancellationToken cancellationToken = default)
+        Guid userId,
+        Guid businessId,
+        PaginationRequest request,
+        CancellationToken cancellationToken = default)
     {
         await _businessAccess.RequireMembershipAsync(
             userId,
@@ -95,6 +99,14 @@ public class TeamService : ITeamService
         UpdateTeamMemberRequest request,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await _chatMembershipService.LockBusinessAsync(
+            businessId,
+            cancellationToken);
+
         await _businessAccess.RequireOwnerAsync(
             userId,
             businessId,
@@ -115,6 +127,8 @@ public class TeamService : ITeamService
                 "Rolul de proprietar nu poate fi atribuit unui membru al echipei.");
         }
 
+        var roleChanged = membership.Role != role;
+
         membership.Role = role;
 
         membership.JobTitle =
@@ -125,7 +139,19 @@ public class TeamService : ITeamService
 
         membership.UpdatedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        if (roleChanged)
+        {
+            await _chatMembershipService
+                .SynchronizeMembershipAsync(
+                    membership,
+                    cancellationToken);
+        }
+
+        await transaction.CommitAsync(
+            cancellationToken);
 
         return MapMemberDetails(membership);
     }
@@ -137,6 +163,14 @@ public class TeamService : ITeamService
         UpdateTeamMemberStatusRequest request,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await _chatMembershipService.LockBusinessAsync(
+            businessId,
+            cancellationToken);
+
         await _businessAccess.RequireOwnerAsync(
             userId,
             businessId,
@@ -149,10 +183,22 @@ public class TeamService : ITeamService
 
         EnsureMemberCanBeManaged(membership);
 
-        membership.IsActive = request.IsActive;
-        membership.UpdatedAt = DateTime.UtcNow;
+        if (membership.IsActive != request.IsActive)
+        {
+            membership.IsActive = request.IsActive;
+            membership.UpdatedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+        }
+
+        await _chatMembershipService
+            .SynchronizeMembershipAsync(
+                membership,
+                cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
 
         return MapMemberDetails(membership);
     }
@@ -163,6 +209,14 @@ public class TeamService : ITeamService
         Guid teamMemberUserId,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await _chatMembershipService.LockBusinessAsync(
+            businessId,
+            cancellationToken);
+
         await _businessAccess.RequireOwnerAsync(
             userId,
             businessId,
@@ -181,7 +235,16 @@ public class TeamService : ITeamService
         membership.RemovedAt = now;
         membership.UpdatedAt = now;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await _chatMembershipService
+            .SynchronizeMembershipAsync(
+                membership,
+                cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
     }
 
     private async Task<BusinessMembership> GetTeamMemberAsync(
@@ -218,7 +281,7 @@ public class TeamService : ITeamService
     }
 
     private TeamMemberResponse MapMember(
-    BusinessMembership membership)
+        BusinessMembership membership)
     {
         return new TeamMemberResponse
         {
@@ -246,7 +309,7 @@ public class TeamService : ITeamService
     }
 
     private TeamMemberDetailsResponse MapMemberDetails(
-    BusinessMembership membership)
+        BusinessMembership membership)
     {
         return new TeamMemberDetailsResponse
         {
