@@ -63,6 +63,7 @@ services:
 
       AzureBlobStorage__ConnectionString: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
       AzureBlobStorage__PublicContainerName: public
+      AzureBlobStorage__PrivateContainerName: chat-private
       AzureBlobStorage__PublicBaseUrl: "http://localhost:10000/devstoreaccount1"
 
       Cors__AllowedOrigins__0: http://localhost:5173
@@ -70,6 +71,17 @@ services:
 
       Firebase__Enabled: ${FIREBASE_ENABLED:-false}
       GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-service-account.json
+
+      ClamAv__Enabled: "true"
+      ClamAv__Host: clamav
+      ClamAv__Port: "3310"
+      ClamAv__TimeoutSeconds: "120"
+      ClamAv__MaxConcurrentScans: "2"
+
+      WebPush__Enabled: "${WEBPUSH_ENABLED:-false}"
+      WebPush__Subject: "${WEBPUSH_SUBJECT:-}"
+      WebPush__PublicKey: "${WEBPUSH_PUBLIC_KEY:-}"
+      WebPush__PrivateKey: "${WEBPUSH_PRIVATE_KEY:-}"
 
     secrets:
       - source: firebase-service-account
@@ -98,9 +110,24 @@ services:
       azurite:
         condition: service_started
 
+  clamav:
+    image: clamav/clamav:stable
+    container_name: pufzi-clamav
+    restart: unless-stopped
+    volumes:
+      - clamav_data:/var/lib/clamav
+      - ./docker/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "echo PING | nc -w 3 127.0.0.1 3310 | grep -qx PONG"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 5m
+
 volumes:
   pufzi-postgres-data:
   pufzi-azurite-data:
+  clamav_data:
 
 secrets:
   firebase-service-account:

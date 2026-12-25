@@ -114,6 +114,18 @@ public sealed class FirebaseNotificationPushSender
                 request.BookingId.Value.ToString();
         }
 
+        if (request.ConversationId.HasValue)
+        {
+            data["conversationId"] =
+                request.ConversationId.Value.ToString();
+        }
+
+        if (request.ChatMessageId.HasValue)
+        {
+            data["chatMessageId"] =
+                request.ChatMessageId.Value.ToString();
+        }
+
         var message = new Message
         {
         #pragma warning disable CS0618

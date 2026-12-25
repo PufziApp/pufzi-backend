@@ -21,4 +21,8 @@ public sealed class NotificationPushRequest
     public Guid? BusinessId { get; init; }
 
     public Guid? BookingId { get; init; }
+
+    public Guid? ConversationId { get; init; }
+
+    public Guid? ChatMessageId { get; init; }
 }

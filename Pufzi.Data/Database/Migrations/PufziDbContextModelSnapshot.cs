@@ -2432,6 +2432,85 @@ namespace Pufzi.Data.Database.Migrations
                     b.ToTable("UserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.WebPushDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("AvailableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int?>("LastHttpStatusCode")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<long>("SubscriptionRegistrationVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("WebPushSubscriptionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompletedAt");
+
+                    b.HasIndex("AvailableAt", "LockedUntil")
+                        .HasDatabaseName("IX_WebPushDeliveries_Pending")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("NotificationId", "WebPushSubscriptionId")
+                        .IsUnique();
+
+                    b.HasIndex("WebPushSubscriptionId", "Status");
+
+                    b.ToTable("WebPushDeliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WebPushDeliveries_AttemptCount", "\"AttemptCount\" >= 0");
+
+                            t.HasCheckConstraint("CK_WebPushDeliveries_CompletedState", "(\r\n    \"Status\" = 1\r\n    AND \"CompletedAt\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"Status\" IN (2, 3, 4)\r\n    AND \"CompletedAt\" IS NOT NULL\r\n    AND \"LockId\" IS NULL\r\n    AND \"LockedUntil\" IS NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_WebPushDeliveries_HttpStatusCode", "\"LastHttpStatusCode\" IS NULL\r\nOR\r\n\"LastHttpStatusCode\" BETWEEN 100 AND 599");
+
+                            t.HasCheckConstraint("CK_WebPushDeliveries_Lock", "(\r\n    \"LockId\" IS NULL\r\n    AND \"LockedUntil\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"LockId\" IS NOT NULL\r\n    AND \"LockedUntil\" IS NOT NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_WebPushDeliveries_RegistrationVersion", "\"SubscriptionRegistrationVersion\" > 0");
+
+                            t.HasCheckConstraint("CK_WebPushDeliveries_Status", "\"Status\" IN (1, 2, 3, 4)");
+                        });
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.WebPushSubscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3278,6 +3357,25 @@ namespace Pufzi.Data.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.WebPushDelivery", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Notification", "Notification")
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.WebPushSubscription", "WebPushSubscription")
+                        .WithMany()
+                        .HasForeignKey("WebPushSubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Notification");
+
+                    b.Navigation("WebPushSubscription");
                 });
 
             modelBuilder.Entity("Pufzi.Data.Database.Entities.WebPushSubscription", b =>

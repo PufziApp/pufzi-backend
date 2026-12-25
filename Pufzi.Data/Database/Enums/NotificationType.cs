@@ -19,5 +19,6 @@ public enum NotificationType
     LeaveRequested = 14,
     LeaveApproved = 15,
     LeaveRejected = 16,
-    LeaveRevoked = 17
+    LeaveRevoked = 17,
+    ChatMessageReceived = 18
 }

@@ -5,6 +5,8 @@ using Pufzi.Contracts.Notifications.Requests;
 using Pufzi.Contracts.Notifications.Responses;
 using Pufzi.Data.Database;
 using Pufzi.Data.Database.Entities;
+using Pufzi.Data.Database.Enums;
+using Pufzi.Services.Messaging.Notifications;
 
 namespace Pufzi.Services.Notifications;
 
@@ -28,11 +30,11 @@ public class NotificationService : INotificationService
     }
 
     public async Task<NotificationListResponse> GetMyNotificationsAsync(
-    Guid userId,
-    int page,
-    int pageSize,
-    string language,
-    CancellationToken cancellationToken = default)
+        Guid userId,
+        int page,
+        int pageSize,
+        string language,
+        CancellationToken cancellationToken = default)
     {
         ValidateUserId(userId);
         ValidateLanguage(language);
@@ -70,6 +72,16 @@ public class NotificationService : INotificationService
                     notification.DataJson,
                     language);
 
+                ChatNotificationPayload? chatPayload = null;
+
+                if (notification.Type ==
+                        NotificationType.ChatMessageReceived)
+                {
+                    ChatNotificationPayload.TryRead(
+                        notification.DataJson,
+                        out chatPayload);
+                }
+
                 return new NotificationResponse
                 {
                     Id = notification.Id,
@@ -80,7 +92,9 @@ public class NotificationService : INotificationService
                     BookingId = notification.BookingId,
                     IsRead = notification.IsRead,
                     ReadAt = notification.ReadAt,
-                    CreatedAt = notification.CreatedAt
+                    CreatedAt = notification.CreatedAt,
+                    ConversationId = chatPayload?.ConversationId,
+                    ChatMessageId = chatPayload?.ChatMessageId,
                 };
             })
             .ToList();

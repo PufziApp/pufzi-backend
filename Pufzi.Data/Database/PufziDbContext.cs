@@ -147,6 +147,9 @@ public class PufziDbContext : DbContext
     public DbSet<WebPushSubscription> WebPushSubscriptions =>
         Set<WebPushSubscription>();
 
+    public DbSet<WebPushDelivery> WebPushDeliveries =>
+        Set<WebPushDelivery>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

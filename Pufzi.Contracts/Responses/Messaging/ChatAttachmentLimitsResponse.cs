@@ -31,10 +31,11 @@ public class ChatAttachmentLimitsResponse
     public long MaxTotalAttachmentSizeBytes { get; set; }
 
     /// <summary>
-    /// Numărul maxim de atașamente neasociate
-    /// unui mesaj pentru un participant într-o conversație.
+    /// Numărul maxim de atașamente neexpirate și neasociate
+    /// unui mesaj pentru aceeași identitate de chat,
+    /// indiferent de conversație.
     /// </summary>
-    public int MaxPendingAttachmentsPerConversation { get; set; }
+    public int MaxPendingAttachmentsPerActor { get; set; }
 
     /// <summary>
     /// Perioada de valabilitate a unui atașament

@@ -6,6 +6,7 @@ using Pufzi.Data.Database.Entities;
 using Pufzi.Data.Database.Enums;
 using Pufzi.Infrastructure.Configuration;
 using Pufzi.Infrastructure.Notifications;
+using Pufzi.Services.Messaging.Notifications;
 
 namespace Pufzi.Services.Notifications;
 
@@ -296,6 +297,24 @@ public sealed class NotificationDeliveryProcessor
                     notification.DataJson,
                     device.Language);
 
+            ChatNotificationPayload? chatPayload = null;
+
+            if (notification.Type ==
+                    NotificationType.ChatMessageReceived &&
+                !ChatNotificationPayload.TryRead(
+                    notification.DataJson,
+                    out chatPayload))
+            {
+                await CompleteAsync(
+                    delivery,
+                    NotificationDeliveryStatus.Skipped,
+                    "InvalidChatNotificationPayload",
+                    null,
+                    cancellationToken);
+
+                return;
+            }
+
             var request = new NotificationPushRequest
             {
                 NotificationId = notification.Id,
@@ -312,7 +331,11 @@ public sealed class NotificationDeliveryProcessor
 
                 BookingId = notification.BookingId,
 
-                ExpiresAtUtc = expiresAtUtc
+                ExpiresAtUtc = expiresAtUtc,
+                
+                ConversationId = chatPayload?.ConversationId,
+
+                ChatMessageId = chatPayload?.ChatMessageId,
             };
 
             var nowUtc = DateTime.UtcNow;
@@ -361,6 +384,25 @@ public sealed class NotificationDeliveryProcessor
                     delivery,
                     NotificationDeliveryStatus.Skipped,
                     "DeviceRegistrationChanged",
+                    null,
+                    cancellationToken);
+
+                return;
+            }
+
+            if (notification.Type ==
+                    NotificationType.ChatMessageReceived &&
+                !await ChatNotificationRecipientQuery
+                    .IsNotificationEligibleAsync(
+                        _dbContext,
+                        notification,
+                        DateTime.UtcNow,
+                        cancellationToken))
+            {
+                await CompleteAsync(
+                    delivery,
+                    NotificationDeliveryStatus.Skipped,
+                    "ChatRecipientNoLongerEligible",
                     null,
                     cancellationToken);
 

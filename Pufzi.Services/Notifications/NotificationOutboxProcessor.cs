@@ -2,6 +2,9 @@
 using Microsoft.Extensions.Logging;
 using Pufzi.Data.Database;
 using Pufzi.Data.Database.Entities;
+using Pufzi.Data.Database.Enums;
+using Pufzi.Services.Messaging.Notifications;
+using Pufzi.Services.Notifications.WebPush;
 
 namespace Pufzi.Services.Notifications;
 
@@ -43,15 +46,25 @@ public sealed class NotificationOutboxProcessor
     private readonly ILogger<NotificationOutboxProcessor>
         _logger;
 
+    private readonly IWebPushDeliveryService
+        _webPushDeliveryService;
+
     public NotificationOutboxProcessor(
         PufziDbContext dbContext,
         INotificationRealtimeSender realtimeSender,
         INotificationDeliveryService deliveryService,
+        IWebPushDeliveryService webPushDeliveryService,
         ILogger<NotificationOutboxProcessor> logger)
     {
         _dbContext = dbContext;
+
         _realtimeSender = realtimeSender;
+
         _deliveryService = deliveryService;
+
+        _webPushDeliveryService =
+            webPushDeliveryService;
+
         _logger = logger;
     }
 
@@ -213,6 +226,27 @@ public sealed class NotificationOutboxProcessor
                 return;
             }
 
+            if (notification.Type ==
+                    NotificationType.ChatMessageReceived &&
+                !await ChatNotificationRecipientQuery
+                    .IsNotificationEligibleAsync(
+                        _dbContext,
+                        notification,
+                        DateTime.UtcNow,
+                        cancellationToken))
+            {
+                await MarkAsProcessedAsync(
+                    message,
+                    cancellationToken);
+
+                _logger.LogDebug(
+                    "Chat notification {NotificationId} was skipped " +
+                    "because the recipient is no longer eligible.",
+                    notification.Id);
+
+                return;
+            }
+
             if (message.SignalRProcessedAt is null)
             {
                 var ownsLock =
@@ -268,13 +302,17 @@ public sealed class NotificationOutboxProcessor
                             return;
                         }
 
-                        await _deliveryService.CreateDeliveriesAsync(
-                            notification.Id,
-                            cancellationToken);
+                await _deliveryService.CreateDeliveriesAsync(
+                    notification.Id,
+                    cancellationToken);
 
-                        await MarkAsProcessedAsync(
-                            message,
-                            cancellationToken);
+                await _webPushDeliveryService.CreateDeliveriesAsync(
+                    notification.Id,
+                    cancellationToken);
+
+                await MarkAsProcessedAsync(
+                    message,
+                    cancellationToken);
         }
         catch (OperationCanceledException)
             when (cancellationToken.IsCancellationRequested)

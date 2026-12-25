@@ -34,5 +34,6 @@ public interface IMessageService
         ChatActorContext actor,
         Guid conversationId,
         Guid messageId,
+        DeleteMessageRequest request,
         CancellationToken cancellationToken = default);
 }
