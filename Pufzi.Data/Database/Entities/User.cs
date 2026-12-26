@@ -39,4 +39,23 @@ public class User
     public ICollection<BusinessMembership> BusinessMemberships { get; set; } = [];
 
     public ICollection<BusinessInvitation> SentBusinessInvitations { get; set; } = [];
+
+    public ICollection<Pet> Pets { get; set; } = [];
+
+    public ICollection<Booking> Bookings { get; set; } = [];
+
+    public ICollection<Booking> ReviewedBookings { get; set; } = [];
+
+    public ICollection<BookingChangeRequest> RequestedBookingChanges
+    { get; set; } = [];
+
+    public ICollection<BookingChangeRequest> ReviewedBookingChanges
+    { get; set; } = [];
+
+    public ICollection<BookingHistory> BookingHistoryEntries
+    { get; set; } = [];
+
+    public ICollection<BusinessReview> BusinessReviews { get; set; } = [];
+
+    public ICollection<BusinessReview> BusinessReviewReplies { get; set; } = [];
 }

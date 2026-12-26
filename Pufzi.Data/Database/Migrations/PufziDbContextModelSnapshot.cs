@@ -22,6 +22,180 @@ namespace Pufzi.Data.Database.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AnimalBreed", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AnimalSpeciesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnimalSpeciesId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("AnimalBreeds", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000001"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "beagle",
+                            IsActive = true,
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000002"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "bichon_frise",
+                            IsActive = true,
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000003"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "maltese",
+                            IsActive = true,
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000004"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "border_collie",
+                            IsActive = true,
+                            SortOrder = 4
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000005"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "french_bulldog",
+                            IsActive = true,
+                            SortOrder = 5
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000006"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "german_shepherd",
+                            IsActive = true,
+                            SortOrder = 6
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000007"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "golden_retriever",
+                            IsActive = true,
+                            SortOrder = 7
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000008"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "labrador_retriever",
+                            IsActive = true,
+                            SortOrder = 8
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000009"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "poodle",
+                            IsActive = true,
+                            SortOrder = 9
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000010"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "shih_tzu",
+                            IsActive = true,
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000011"),
+                            AnimalSpeciesId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Code = "mixed_breed",
+                            IsActive = true,
+                            SortOrder = 11
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000101"),
+                            AnimalSpeciesId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Code = "british_shorthair",
+                            IsActive = true,
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000102"),
+                            AnimalSpeciesId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Code = "maine_coon",
+                            IsActive = true,
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000103"),
+                            AnimalSpeciesId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Code = "persian",
+                            IsActive = true,
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000104"),
+                            AnimalSpeciesId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Code = "ragdoll",
+                            IsActive = true,
+                            SortOrder = 4
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000105"),
+                            AnimalSpeciesId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Code = "siamese",
+                            IsActive = true,
+                            SortOrder = 5
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000106"),
+                            AnimalSpeciesId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Code = "sphynx",
+                            IsActive = true,
+                            SortOrder = 6
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-000000000107"),
+                            AnimalSpeciesId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Code = "mixed_breed",
+                            IsActive = true,
+                            SortOrder = 7
+                        });
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.AnimalSpecies", b =>
                 {
                     b.Property<Guid>("Id")
@@ -84,6 +258,358 @@ namespace Pufzi.Data.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Appointment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("HasPriceOnRequest")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("PetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("TotalPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId", "StartAt");
+
+                    b.HasIndex("PetId", "StartAt");
+
+                    b.HasIndex("StartAt", "EndAt");
+
+                    b.ToTable("Appointments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Appointments_PositiveDuration", "\"DurationMinutes\" > 0");
+
+                            t.HasCheckConstraint("CK_Appointments_ValidTimeRange", "\"EndAt\" > \"StartAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AppointmentService", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("HasPriceOnRequest")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PackageName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("ServicePackageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("TotalPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.HasIndex("ServicePackageId");
+
+                    b.ToTable("AppointmentServices", (string)null);
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AppointmentServiceVariant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AppointmentServiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsPriceOnRequest")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsStartingPrice")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("ServicePackageItemVariantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("VariantName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentServiceId");
+
+                    b.HasIndex("ServicePackageItemVariantId");
+
+                    b.ToTable("AppointmentServiceVariants", (string)null);
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AppointmentSlot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessMembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessMembershipId", "StartAt", "EndAt");
+
+                    b.ToTable("AppointmentSlots", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AppointmentSlots_ValidTimeRange", "\"EndAt\" > \"StartAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessMembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("BusinessId", "Status");
+
+                    b.HasIndex("BusinessMembershipId", "Status");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("Bookings", (string)null);
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BookingChangeAppointment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingChangeRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ProposedEndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ProposedStartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.HasIndex("BookingChangeRequestId", "AppointmentId")
+                        .IsUnique();
+
+                    b.ToTable("BookingChangeAppointments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BookingChangeAppointments_ValidTimeRange", "\"ProposedEndAt\" > \"ProposedStartAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BookingChangeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("BookingId", "Status");
+
+                    b.ToTable("BookingChangeRequests", (string)null);
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BookingHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int?>("NewStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PerformedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("PreviousStatus")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PerformedByUserId");
+
+                    b.HasIndex("BookingId", "CreatedAt");
+
+                    b.ToTable("BookingHistories", (string)null);
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.Business", b =>
                 {
                     b.Property<Guid>("Id")
@@ -129,6 +655,11 @@ namespace Pufzi.Data.Database.Migrations
                     b.Property<string>("InstagramUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsPublished")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<decimal?>("Latitude")
                         .HasPrecision(9, 6)
@@ -302,6 +833,61 @@ namespace Pufzi.Data.Database.Migrations
                         .IsUnique();
 
                     b.ToTable("BusinessMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BusinessReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BusinessReply")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RepliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RepliedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("RepliedByUserId");
+
+                    b.HasIndex("BusinessId", "CreatedAt");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("BusinessReviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BusinessReviews_Rating", "\"Rating\" >= 1 AND \"Rating\" <= 5");
+                        });
                 });
 
             modelBuilder.Entity("Pufzi.Data.Database.Entities.BusinessScheduleException", b =>
@@ -531,6 +1117,418 @@ namespace Pufzi.Data.Database.Migrations
                     b.ToTable("LeaveRequestBalanceUsages", (string)null);
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DataJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "IsRead", "CreatedAt");
+
+                    b.ToTable("Notifications", (string)null);
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.NotificationDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("AvailableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("LockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<Guid>("UserDeviceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompletedAt");
+
+                    b.HasIndex("AvailableAt", "LockedUntil")
+                        .HasDatabaseName("IX_NotificationDeliveries_Pending")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("NotificationId", "UserDeviceId")
+                        .IsUnique();
+
+                    b.HasIndex("UserDeviceId", "Status");
+
+                    b.ToTable("NotificationDeliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NotificationDeliveries_AttemptCount", "\"AttemptCount\" >= 0");
+
+                            t.HasCheckConstraint("CK_NotificationDeliveries_CompletedState", "(\r\n    \"Status\" = 1\r\n    AND \"CompletedAt\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"Status\" IN (2, 3, 4)\r\n    AND \"CompletedAt\" IS NOT NULL\r\n    AND \"LockId\" IS NULL\r\n    AND \"LockedUntil\" IS NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_NotificationDeliveries_Lock", "(\r\n    \"LockId\" IS NULL\r\n    AND \"LockedUntil\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"LockId\" IS NOT NULL\r\n    AND \"LockedUntil\" IS NOT NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_NotificationDeliveries_Status", "\"Status\" IN (1, 2, 3, 4)");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.NotificationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("NotificationEvents", (string)null);
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.NotificationOutbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("AvailableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("LockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SignalRProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FailedAt");
+
+                    b.HasIndex("NotificationId")
+                        .IsUnique();
+
+                    b.HasIndex("ProcessedAt");
+
+                    b.HasIndex("AvailableAt", "LockedUntil")
+                        .HasDatabaseName("IX_NotificationOutbox_Pending")
+                        .HasFilter("\"ProcessedAt\" IS NULL AND \"FailedAt\" IS NULL");
+
+                    b.ToTable("NotificationOutbox", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NotificationOutbox_AttemptCount", "\"AttemptCount\" >= 0");
+
+                            t.HasCheckConstraint("CK_NotificationOutbox_FinalState", "NOT (\r\n    \"ProcessedAt\" IS NOT NULL\r\n    AND \"FailedAt\" IS NOT NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_NotificationOutbox_FinalStateLock", "(\r\n    \"ProcessedAt\" IS NULL\r\n    AND \"FailedAt\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"LockId\" IS NULL\r\n    AND \"LockedUntil\" IS NULL\r\n)");
+
+                            t.HasCheckConstraint("CK_NotificationOutbox_Lock", "(\r\n    \"LockId\" IS NULL\r\n    AND \"LockedUntil\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"LockId\" IS NOT NULL\r\n    AND \"LockedUntil\" IS NOT NULL\r\n)");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("BookingNotificationsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("LeaveNotificationsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("PreferredLanguage")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasDefaultValue("ro");
+
+                    b.Property<bool>("PushEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("ReminderNotificationsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("ReviewNotificationsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("TeamNotificationsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("NotificationPreferences", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NotificationPreferences_Language", "\"PreferredLanguage\" IN ('ro', 'en', 'hu')");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Pet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AnimalBreedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AnimalSpeciesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("HeightCm")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.Property<string>("ImportantInformation")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("ImportantInformationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Unknown");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("MicrochipNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("MicrochipStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Unknown");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ProfileImageBlobName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Sex")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("SterilizationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Unknown");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnimalBreedId");
+
+                    b.HasIndex("AnimalSpeciesId");
+
+                    b.HasIndex("UserId", "IsArchived", "CreatedAt");
+
+                    b.ToTable("Pets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Pets_HeightCm", "\"HeightCm\" IS NULL OR (\"HeightCm\" > 0 AND \"HeightCm\" <= 99999)");
+
+                            t.HasCheckConstraint("CK_Pets_WeightKg", "\"WeightKg\" IS NULL OR (\"WeightKg\" > 0 AND \"WeightKg\" <= 99999)");
+                        });
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.PetImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BlobName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PetId", "SortOrder");
+
+                    b.ToTable("PetImages", (string)null);
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -553,6 +1551,9 @@ namespace Pufzi.Data.Database.Migrations
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -567,6 +1568,8 @@ namespace Pufzi.Data.Database.Migrations
                         .IsUnique();
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "SessionId", "RevokedAt");
 
                     b.ToTable("RefreshTokens", (string)null);
                 });
@@ -799,6 +1802,79 @@ namespace Pufzi.Data.Database.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.UserDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FcmToken")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasDefaultValue("ro");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("RegistrationVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FcmToken")
+                        .IsUnique();
+
+                    b.HasIndex("SessionId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = TRUE AND \"SessionId\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "IsActive");
+
+                    b.HasIndex("UserId", "SessionId");
+
+                    b.HasIndex("UserId", "SessionId", "RegistrationVersion");
+
+                    b.ToTable("UserDevices", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserDevices_Language", "\"Language\" IN ('ro', 'en', 'hu')");
+
+                            t.HasCheckConstraint("CK_UserDevices_Platform", "\"Platform\" IN ('ios', 'android')");
+
+                            t.HasCheckConstraint("CK_UserDevices_RegistrationVersion", "\"RegistrationVersion\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.UserToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -835,6 +1911,190 @@ namespace Pufzi.Data.Database.Migrations
                     b.HasIndex("UserId", "Type");
 
                     b.ToTable("UserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AnimalBreed", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.AnimalSpecies", "AnimalSpecies")
+                        .WithMany("Breeds")
+                        .HasForeignKey("AnimalSpeciesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AnimalSpecies");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Appointment", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Booking", "Booking")
+                        .WithMany("Appointments")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.Pet", "Pet")
+                        .WithMany("Appointments")
+                        .HasForeignKey("PetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Pet");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AppointmentService", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Appointment", "Appointment")
+                        .WithMany("Services")
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.ServicePackage", "ServicePackage")
+                        .WithMany("AppointmentServices")
+                        .HasForeignKey("ServicePackageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("ServicePackage");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AppointmentServiceVariant", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.AppointmentService", "AppointmentService")
+                        .WithMany("Variants")
+                        .HasForeignKey("AppointmentServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.ServicePackageItemVariant", "ServicePackageItemVariant")
+                        .WithMany("AppointmentServiceVariants")
+                        .HasForeignKey("ServicePackageItemVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AppointmentService");
+
+                    b.Navigation("ServicePackageItemVariant");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AppointmentSlot", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Appointment", "Appointment")
+                        .WithOne("Slot")
+                        .HasForeignKey("Pufzi.Data.Database.Entities.AppointmentSlot", "AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.BusinessMembership", "BusinessMembership")
+                        .WithMany("AppointmentSlots")
+                        .HasForeignKey("BusinessMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("BusinessMembership");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Booking", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Business", "Business")
+                        .WithMany("Bookings")
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.BusinessMembership", "BusinessMembership")
+                        .WithMany("Bookings")
+                        .HasForeignKey("BusinessMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "ReviewedByUser")
+                        .WithMany("ReviewedBookings")
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany("Bookings")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+
+                    b.Navigation("BusinessMembership");
+
+                    b.Navigation("ReviewedByUser");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BookingChangeAppointment", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Appointment", "Appointment")
+                        .WithMany("ChangeAppointments")
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.BookingChangeRequest", "BookingChangeRequest")
+                        .WithMany("Appointments")
+                        .HasForeignKey("BookingChangeRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("BookingChangeRequest");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BookingChangeRequest", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Booking", "Booking")
+                        .WithMany("ChangeRequests")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "RequestedByUser")
+                        .WithMany("RequestedBookingChanges")
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "ReviewedByUser")
+                        .WithMany("ReviewedBookingChanges")
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("RequestedByUser");
+
+                    b.Navigation("ReviewedByUser");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BookingHistory", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Booking", "Booking")
+                        .WithMany("History")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "PerformedByUser")
+                        .WithMany("BookingHistoryEntries")
+                        .HasForeignKey("PerformedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("PerformedByUser");
                 });
 
             modelBuilder.Entity("Pufzi.Data.Database.Entities.BusinessImage", b =>
@@ -882,6 +2142,40 @@ namespace Pufzi.Data.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("Business");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BusinessReview", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Booking", "Booking")
+                        .WithOne("Review")
+                        .HasForeignKey("Pufzi.Data.Database.Entities.BusinessReview", "BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.Business", "Business")
+                        .WithMany("Reviews")
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "RepliedByUser")
+                        .WithMany("BusinessReviewReplies")
+                        .HasForeignKey("RepliedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany("BusinessReviews")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Business");
+
+                    b.Navigation("RepliedByUser");
 
                     b.Navigation("User");
                 });
@@ -968,6 +2262,114 @@ namespace Pufzi.Data.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("LeaveRequest");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Notification", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.NotificationDelivery", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Notification", "Notification")
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.UserDevice", "UserDevice")
+                        .WithMany()
+                        .HasForeignKey("UserDeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Notification");
+
+                    b.Navigation("UserDevice");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.NotificationEvent", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.NotificationOutbox", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Notification", "Notification")
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Notification");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.NotificationPreference", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Pet", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.AnimalBreed", "AnimalBreed")
+                        .WithMany("Pets")
+                        .HasForeignKey("AnimalBreedId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pufzi.Data.Database.Entities.AnimalSpecies", "AnimalSpecies")
+                        .WithMany("Pets")
+                        .HasForeignKey("AnimalSpeciesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany("Pets")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AnimalBreed");
+
+                    b.Navigation("AnimalSpecies");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.PetImage", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.Pet", "Pet")
+                        .WithMany("Images")
+                        .HasForeignKey("PetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pet");
                 });
 
             modelBuilder.Entity("Pufzi.Data.Database.Entities.RefreshToken", b =>
@@ -1071,6 +2473,17 @@ namespace Pufzi.Data.Database.Migrations
                     b.Navigation("ServicePackageItemOption");
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.UserDevice", b =>
+                {
+                    b.HasOne("Pufzi.Data.Database.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.UserToken", b =>
                 {
                     b.HasOne("Pufzi.Data.Database.Entities.User", "User")
@@ -1082,13 +2495,59 @@ namespace Pufzi.Data.Database.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AnimalBreed", b =>
+                {
+                    b.Navigation("Pets");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AnimalSpecies", b =>
+                {
+                    b.Navigation("Breeds");
+
+                    b.Navigation("Pets");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Appointment", b =>
+                {
+                    b.Navigation("ChangeAppointments");
+
+                    b.Navigation("Services");
+
+                    b.Navigation("Slot");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.AppointmentService", b =>
+                {
+                    b.Navigation("Variants");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Booking", b =>
+                {
+                    b.Navigation("Appointments");
+
+                    b.Navigation("ChangeRequests");
+
+                    b.Navigation("History");
+
+                    b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.BookingChangeRequest", b =>
+                {
+                    b.Navigation("Appointments");
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.Business", b =>
                 {
+                    b.Navigation("Bookings");
+
                     b.Navigation("Images");
 
                     b.Navigation("Invitations");
 
                     b.Navigation("Memberships");
+
+                    b.Navigation("Reviews");
 
                     b.Navigation("ScheduleExceptions");
 
@@ -1099,6 +2558,10 @@ namespace Pufzi.Data.Database.Migrations
 
             modelBuilder.Entity("Pufzi.Data.Database.Entities.BusinessMembership", b =>
                 {
+                    b.Navigation("AppointmentSlots");
+
+                    b.Navigation("Bookings");
+
                     b.Navigation("LeaveBalances");
 
                     b.Navigation("LeaveRequests");
@@ -1113,9 +2576,18 @@ namespace Pufzi.Data.Database.Migrations
                     b.Navigation("BalanceUsages");
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.Pet", b =>
+                {
+                    b.Navigation("Appointments");
+
+                    b.Navigation("Images");
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.ServicePackage", b =>
                 {
                     b.Navigation("AnimalSpecies");
+
+                    b.Navigation("AppointmentServices");
 
                     b.Navigation("Employees");
 
@@ -1132,13 +2604,34 @@ namespace Pufzi.Data.Database.Migrations
                     b.Navigation("Variants");
                 });
 
+            modelBuilder.Entity("Pufzi.Data.Database.Entities.ServicePackageItemVariant", b =>
+                {
+                    b.Navigation("AppointmentServiceVariants");
+                });
+
             modelBuilder.Entity("Pufzi.Data.Database.Entities.User", b =>
                 {
+                    b.Navigation("BookingHistoryEntries");
+
+                    b.Navigation("Bookings");
+
                     b.Navigation("BusinessMemberships");
+
+                    b.Navigation("BusinessReviewReplies");
+
+                    b.Navigation("BusinessReviews");
 
                     b.Navigation("ExternalLogins");
 
+                    b.Navigation("Pets");
+
                     b.Navigation("RefreshTokens");
+
+                    b.Navigation("RequestedBookingChanges");
+
+                    b.Navigation("ReviewedBookingChanges");
+
+                    b.Navigation("ReviewedBookings");
 
                     b.Navigation("SentBusinessInvitations");
 

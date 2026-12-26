@@ -42,6 +42,8 @@ public class Business
 
     public DateTime UpdatedAt { get; set; }
 
+    public bool IsPublished { get; set; } = false;
+
     public ICollection<BusinessMembership> Memberships { get; set; } = [];
 
     public ICollection<BusinessInvitation> Invitations { get; set; } = [];
@@ -53,4 +55,8 @@ public class Business
     public ICollection<BusinessWorkingHour> WorkingHours { get; set; } = [];
 
     public ICollection<BusinessScheduleException> ScheduleExceptions { get; set; } = [];
+
+    public ICollection<Booking> Bookings { get; set; } = [];
+
+    public ICollection<BusinessReview> Reviews { get; set; } = [];
 }
