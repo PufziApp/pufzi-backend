@@ -10,6 +10,7 @@ using Pufzi.Infrastructure.Configuration;
 using Pufzi.Infrastructure.Email;
 using Pufzi.Infrastructure.Security;
 using Pufzi.Services.Businesses;
+using Pufzi.Services.Messaging;
 using Pufzi.Services.Notifications;
 
 namespace Pufzi.Services.Team;
@@ -24,6 +25,7 @@ public class TeamInvitationService : ITeamInvitationService
     private readonly IEmailService _emailService;
     private readonly FrontendOptions _frontendOptions;
     private readonly INotificationPublisher _notificationPublisher;
+    private readonly IChatMembershipService _chatMembershipService;
 
     public TeamInvitationService(
         PufziDbContext dbContext,
@@ -31,7 +33,8 @@ public class TeamInvitationService : ITeamInvitationService
         ISecureTokenService secureTokenService,
         IEmailService emailService,
         IOptions<FrontendOptions> frontendOptions,
-        INotificationPublisher notificationPublisher)
+        INotificationPublisher notificationPublisher,
+        IChatMembershipService chatMembershipService)
     {
         _dbContext = dbContext;
         _businessAccess = businessAccess;
@@ -39,6 +42,7 @@ public class TeamInvitationService : ITeamInvitationService
         _emailService = emailService;
         _frontendOptions = frontendOptions.Value;
         _notificationPublisher = notificationPublisher;
+        _chatMembershipService = chatMembershipService;
     }
 
     public async Task<IReadOnlyCollection<BusinessInvitationResponse>> GetAllAsync(
@@ -227,9 +231,33 @@ public class TeamInvitationService : ITeamInvitationService
         var tokenHash =
             _secureTokenService.HashToken(request.Token);
 
+        var invitationReference =
+            await _dbContext.BusinessInvitations
+                .AsNoTracking()
+                .Where(x => x.TokenHash == tokenHash)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.BusinessId
+                })
+                .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new KeyNotFoundException(
+                "Invitația nu a fost găsită.");
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await _chatMembershipService.LockBusinessAsync(
+            invitationReference.BusinessId,
+            cancellationToken);
+
         var invitation = await _dbContext.BusinessInvitations
             .FirstOrDefaultAsync(
-                x => x.TokenHash == tokenHash,
+                x =>
+                    x.Id == invitationReference.Id &&
+                    x.BusinessId == invitationReference.BusinessId &&
+                    x.TokenHash == tokenHash,
                 cancellationToken)
             ?? throw new KeyNotFoundException(
                 "Invitația nu a fost găsită.");
@@ -239,11 +267,18 @@ public class TeamInvitationService : ITeamInvitationService
         EnsureInvitationCanBeUsed(invitation, now);
 
         var user = await _dbContext.Users
+            .AsNoTracking()
             .FirstOrDefaultAsync(
                 x => x.Id == userId,
                 cancellationToken)
             ?? throw new KeyNotFoundException(
                 "Utilizatorul nu a fost găsit.");
+
+        if (!user.IsActive)
+        {
+            throw new UnauthorizedAccessException(
+                "Contul utilizatorului nu este activ.");
+        }
 
         if (!user.Email.Equals(
                 invitation.Email,
@@ -260,12 +295,12 @@ public class TeamInvitationService : ITeamInvitationService
         }
 
         var existingMembership =
-    await _dbContext.BusinessMemberships
-        .FirstOrDefaultAsync(
-            x =>
-                x.BusinessId == invitation.BusinessId &&
-                x.UserId == userId,
-            cancellationToken);
+            await _dbContext.BusinessMemberships
+                .FirstOrDefaultAsync(
+                    x =>
+                        x.BusinessId == invitation.BusinessId &&
+                        x.UserId == userId,
+                    cancellationToken);
 
         if (existingMembership is not null &&
             existingMembership.RemovedAt is null)
@@ -274,9 +309,7 @@ public class TeamInvitationService : ITeamInvitationService
                 "Ești deja membru al acestei echipe.");
         }
 
-        await using var transaction =
-            await _dbContext.Database.BeginTransactionAsync(
-                cancellationToken);
+        BusinessMembership membership;
 
         if (existingMembership is not null)
         {
@@ -284,10 +317,12 @@ public class TeamInvitationService : ITeamInvitationService
             existingMembership.IsActive = true;
             existingMembership.RemovedAt = null;
             existingMembership.UpdatedAt = now;
+
+            membership = existingMembership;
         }
         else
         {
-            var membership = new BusinessMembership
+            membership = new BusinessMembership
             {
                 Id = Guid.NewGuid(),
                 BusinessId = invitation.BusinessId,
@@ -303,9 +338,16 @@ public class TeamInvitationService : ITeamInvitationService
 
         invitation.AcceptedAt = now;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        await _chatMembershipService
+            .SynchronizeMembershipAsync(
+                membership,
+                cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
     }
 
     public async Task RevokeAsync(
@@ -314,6 +356,14 @@ public class TeamInvitationService : ITeamInvitationService
         Guid invitationId,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await _chatMembershipService.LockBusinessAsync(
+            businessId,
+            cancellationToken);
+
         await _businessAccess.RequireOwnerAsync(
             userId,
             businessId,
@@ -342,13 +392,13 @@ public class TeamInvitationService : ITeamInvitationService
 
         invitation.RevokedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+
+        await transaction.CommitAsync(
+            cancellationToken);
     }
 
-    /// <summary>
-    /// Publică o notificare către utilizatorul invitat
-    /// să se alăture echipei unui salon.
-    /// </summary>
     private async Task PublishTeamInvitationNotificationAsync(
         BusinessInvitation invitation,
         Guid recipientUserId,
@@ -453,10 +503,10 @@ public class TeamInvitationService : ITeamInvitationService
     }
 
     private static string BuildInvitationEmail(
-    string businessName,
-    BusinessRole role,
-    string invitationUrl,
-    DateTime expiresAt)
+        string businessName,
+        BusinessRole role,
+        string invitationUrl,
+        DateTime expiresAt)
     {
         var roleName = role switch
         {

@@ -23,4 +23,8 @@ public class NotificationResponse
     public DateTime? ReadAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public Guid? ConversationId { get; set; }
+
+    public Guid? ChatMessageId { get; set; }
 }

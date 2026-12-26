@@ -218,6 +218,18 @@ public sealed class NotificationLocalizationService
                 new(
                     "Szabadság visszavonva",
                     "A szabadságod jóváhagyását visszavonták.")
+            ),
+
+            [NotificationType.ChatMessageReceived] = new(
+                new(
+                    "Mesaj nou",
+                    "Ai primit un mesaj nou în Pufzi."),
+                new(
+                    "New message",
+                    "You received a new message in Pufzi."),
+                new(
+                    "Új üzenet",
+                    "Új üzeneted érkezett a Pufzi alkalmazásban.")
             )
         };
 

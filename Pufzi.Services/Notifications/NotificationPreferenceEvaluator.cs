@@ -53,6 +53,8 @@ internal static class NotificationPreferenceEvaluator
                 preferences?.LeaveNotificationsEnabled
                     ?? true,
 
+            NotificationType.ChatMessageReceived => true,
+
             _ => false
         };
     }

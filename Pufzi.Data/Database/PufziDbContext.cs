@@ -126,6 +126,29 @@ public class PufziDbContext : DbContext
     public DbSet<NotificationDelivery> NotificationDeliveries =>
         Set<NotificationDelivery>();
 
+    public DbSet<Conversation> Conversations =>
+        Set<Conversation>();
+
+    public DbSet<ConversationParticipant> ConversationParticipants =>
+        Set<ConversationParticipant>();
+
+    public DbSet<ChatMessage> ChatMessages =>
+        Set<ChatMessage>();
+
+    public DbSet<ChatMessageAttachment> ChatMessageAttachments =>
+        Set<ChatMessageAttachment>();
+
+    public DbSet<ChatMessageReaction> ChatMessageReactions =>
+        Set<ChatMessageReaction>();
+
+    public DbSet<ChatOutbox> ChatOutbox =>
+        Set<ChatOutbox>();
+
+    public DbSet<WebPushSubscription> WebPushSubscriptions =>
+        Set<WebPushSubscription>();
+
+    public DbSet<WebPushDelivery> WebPushDeliveries =>
+        Set<WebPushDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

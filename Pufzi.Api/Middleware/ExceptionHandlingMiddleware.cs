@@ -1,5 +1,8 @@
 ﻿using System.Net;
 using System.Text.Json;
+using System.Globalization;
+using Pufzi.Api.Security;
+using Pufzi.Services.Messaging.Security;
 
 namespace Pufzi.Api.Middleware;
 
@@ -22,6 +25,61 @@ public class ExceptionHandlingMiddleware
         {
             await _next(context);
         }
+        catch (OperationCanceledException)
+            when (context.RequestAborted.IsCancellationRequested)
+        {
+            // Clientul a anulat cererea.
+        }
+        catch (BadHttpRequestException exception)
+            when (exception.StatusCode is >= 400 and < 500)
+        {
+            _logger.LogWarning(
+                "An invalid HTTP request was rejected. " +
+                "StatusCode: {StatusCode}. TraceId: {TraceId}",
+                exception.StatusCode,
+                context.TraceIdentifier);
+
+            var message =
+                exception.StatusCode ==
+                    StatusCodes.Status413PayloadTooLarge
+                    ? "Dimensiunea maximă a cererii a fost depășită."
+                    : "Cererea HTTP este invalidă.";
+
+            await WriteErrorResponseAsync(
+                context,
+                (HttpStatusCode)exception.StatusCode,
+                message);
+        }
+        catch (ChatRateLimitExceededException exception)
+        {
+            if (!context.Response.HasStarted)
+            {
+                context.Response.Headers["Retry-After"] =
+                    Math.Max(
+                            1,
+                            Math.Ceiling(
+                                exception.RetryAfter.TotalSeconds))
+                        .ToString(
+                            CultureInfo.InvariantCulture);
+
+                await WriteErrorResponseAsync(
+                    context,
+                    HttpStatusCode.TooManyRequests,
+                    exception.Message);
+            }
+        }
+        catch (ChatActorForbiddenException exception)
+        {
+            _logger.LogWarning(
+                "An unauthorized messaging context was rejected. " +
+                "TraceId: {TraceId}",
+                context.TraceIdentifier);
+
+            await WriteErrorResponseAsync(
+                context,
+                HttpStatusCode.Forbidden,
+                exception.Message);
+        }
         catch (UnauthorizedAccessException exception)
         {
             _logger.LogWarning(
@@ -41,6 +99,18 @@ public class ExceptionHandlingMiddleware
                 context,
                 HttpStatusCode.NotFound,
                 exception.Message);
+        }
+        catch (ArgumentException)
+        {
+            _logger.LogWarning(
+                "An invalid request argument was rejected. " +
+                "TraceId: {TraceId}",
+                context.TraceIdentifier);
+
+            await WriteErrorResponseAsync(
+                context,
+                HttpStatusCode.BadRequest,
+                "Datele furnizate sunt invalide.");
         }
         catch (InvalidOperationException exception)
         {
@@ -72,8 +142,13 @@ public class ExceptionHandlingMiddleware
     {
         if (context.Response.HasStarted)
         {
+            context.Abort();
             return;
         }
+
+        context.Response.ContentLength = null;
+
+        context.Response.Headers.Remove("Content-Disposition");
 
         context.Response.StatusCode = (int)statusCode;
         context.Response.ContentType = "application/json";

@@ -3,13 +3,19 @@ using Google.Apis.Auth.OAuth2;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Pufzi.Api.BackgroundServices;
 using Pufzi.Api.Hubs;
-using Pufzi.Api.Notifications;
+using Pufzi.Api.Hubs.Messaging;
 using Pufzi.Api.Middleware;
+using Pufzi.Api.Notifications;
+using Pufzi.Api.Security;
+using Pufzi.Api.Swagger;
 using Pufzi.Data.Database;
+using Pufzi.Infrastructure.Antivirus;
 using Pufzi.Infrastructure.Authentication;
 using Pufzi.Infrastructure.Configuration;
 using Pufzi.Infrastructure.Email;
@@ -26,7 +32,13 @@ using Pufzi.Services.Bookings.Reminders;
 using Pufzi.Services.Businesses;
 using Pufzi.Services.BusinessReviews;
 using Pufzi.Services.Leave;
+using Pufzi.Services.Messaging;
+using Pufzi.Services.Messaging.Cleanup;
+using Pufzi.Services.Messaging.Notifications;
+using Pufzi.Services.Messaging.Security;
+using Pufzi.Services.Messaging.Outbox;
 using Pufzi.Services.Notifications;
+using Pufzi.Services.Notifications.WebPush;
 using Pufzi.Services.Pets;
 using Pufzi.Services.Salons;
 using Pufzi.Services.Schedules;
@@ -71,6 +83,12 @@ builder.Services.AddSignalR(options =>
 
     options.MaximumReceiveMessageSize =
         16 * 1024;
+})
+.AddHubOptions<ChatHub>(options =>
+{
+    options.MaximumParallelInvocationsPerClient = 1;
+
+    options.AddFilter<ChatHubAccessFilter>();
 });
 
 builder.Services.AddSingleton<
@@ -114,6 +132,8 @@ builder.Services.AddSwaggerGen(options =>
 
     options.IncludeXmlComments(apiXmlPath);
 
+    options.OperationFilter<MessagingOperationFilter>();
+
     var contractsXmlPath =
         Path.Combine(
             AppContext.BaseDirectory,
@@ -142,9 +162,20 @@ builder.Services.AddCors(options =>
             .WithOrigins(corsOptions.AllowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
+            .WithExposedHeaders(
+                "Retry-After",
+                "Content-Disposition")
             .AllowCredentials();
     });
 });
+
+builder.Services.Configure<ClamAvOptions>(
+    builder.Configuration.GetSection(
+        ClamAvOptions.SectionName));
+
+builder.Services.AddSingleton<
+    IAntivirusScanner,
+        ClamAvAntivirusScanner>();
 
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection(
@@ -199,6 +230,8 @@ builder.Services
     {
         options.MapInboundClaims = false;
 
+        options.IncludeErrorDetails = false;
+
         options.TokenValidationParameters =
             new TokenValidationParameters
             {
@@ -234,11 +267,17 @@ builder.Services
                 var path =
                     context.HttpContext.Request.Path;
 
-                if (!string.IsNullOrEmpty(accessToken) &&
+                var isSignalRHub =
                     path.StartsWithSegments(
-                        "/hubs/notifications"))
+                        "/hubs/notifications") ||
+                    path.StartsWithSegments(
+                        "/hubs/chat");
+
+                if (isSignalRHub &&
+                    accessToken.Count == 1 &&
+                    !string.IsNullOrWhiteSpace(accessToken[0]))
                 {
-                    context.Token = accessToken;
+                    context.Token = accessToken[0];
                 }
 
                 return Task.CompletedTask;
@@ -312,6 +351,10 @@ builder.Services.AddSingleton<
     IBlobStorageService,
     AzureBlobStorageService>();
 
+builder.Services.AddSingleton<
+    IPrivateBlobStorageService,
+    AzurePrivateBlobStorageService>();
+
 builder.Services.AddScoped<
     IBusinessService,
     BusinessService>();
@@ -380,9 +423,125 @@ builder.Services.AddScoped<
     IBookingReminderService,
     BookingReminderService>();
 
+builder.Services.AddScoped<
+    IChatAccessService,
+    ChatAccessService>();
+
+builder.Services.AddScoped<ChatHttpActorResolver>();
+
+builder.Services.AddScoped<
+    IChatOutboxWriter,
+    ChatOutboxWriter>();
+
+builder.Services.AddScoped<
+    IConversationService,
+    ConversationService>();
+
+builder.Services.AddScoped<
+    IChatCustomerSearchService,
+    ChatCustomerSearchService>();
+
+builder.Services.AddScoped<
+    IChatMembershipService,
+    ChatMembershipService>();
+
+builder.Services.AddScoped<
+    IMessageService, 
+    MessageService>();
+
+builder.Services.AddScoped<
+    IChatReadStateService, 
+    ChatReadStateService>();
+
+builder.Services.AddScoped<
+    IMessageReactionService,
+    MessageReactionService>();
+
+builder.Services.AddScoped<
+    IChatAttachmentService,
+    ChatAttachmentService>();
+
+builder.Services.AddScoped<
+    ChatMembershipInitializationService>();
+
+builder.Services.AddSingleton<
+    IChatConnectionRegistry,
+    ChatConnectionRegistry>();
+
+builder.Services.AddScoped<
+    ChatConnectionIdentityResolver>();
+
+builder.Services.AddScoped<
+    ChatConnectionAccessValidator>();
+
+builder.Services.AddScoped<
+    ChatHubAccessFilter>();
+
+builder.Services.AddScoped<
+    ChatAccessRevocationService>();
+
+builder.Services.TryAddSingleton<TimeProvider>(
+    TimeProvider.System);
+
+builder.Services
+    .AddOptions<ChatCleanupOptions>()
+    .Bind(
+        builder.Configuration.GetSection(
+            ChatCleanupOptions.SectionName))
+    .Validate(
+        options => options.IsValid(),
+        "Invalid Messaging cleanup configuration.")
+    .ValidateOnStart();
+
+builder.Services.AddScoped<
+    IChatCleanupService,
+    ChatCleanupService>();
+
+builder.Services.AddSingleton<
+    IChatRateLimitService,
+    ChatRateLimitService>();
+
+builder.Services.AddSingleton<
+    ChatTypingRegistry>();
+
+builder.Services.AddScoped<
+    ChatTypingService>();
+
+builder.Services.AddScoped<
+    IChatRealtimeSender,
+    SignalRChatRealtimeSender>();
+
+builder.Services.AddScoped<
+    IChatOutboxLeaseStore,
+    ChatOutboxLeaseStore>();
+
+builder.Services.AddSingleton<
+    ChatOutboxLeaseHeartbeat>();
+
+builder.Services.AddScoped<
+    IChatOutboxProcessor,
+    ChatOutboxProcessor>();
+
+builder.Services.AddScoped<
+    IChatNotificationService,
+    ChatNotificationService>();
+
+builder.Services.AddScoped<
+    ChatOutboxNotificationProcessor>();
+
 builder.Services.Configure<FirebaseOptions>(
     builder.Configuration.GetSection(
         FirebaseOptions.SectionName));
+
+builder.Services
+    .AddOptions<WebPushOptions>()
+    .Bind(
+        builder.Configuration.GetSection(
+            WebPushOptions.SectionName))
+    .Validate(
+        WebPushInputValidator.HasValidVapidConfiguration,
+        "Invalid Web Push VAPID configuration.")
+    .ValidateOnStart();
 
 var firebaseOptions = builder.Configuration
     .GetSection(FirebaseOptions.SectionName)
@@ -439,6 +598,22 @@ builder.Services.AddScoped<
     INotificationCleanupService,
     NotificationCleanupService>();
 
+builder.Services.AddScoped<
+    Pufzi.Services.Notifications.WebPush.IWebPushSubscriptionService,
+    WebPushSubscriptionService>();
+
+builder.Services.AddSingleton<
+    IWebPushSender,
+    WebPushSender>();
+
+builder.Services.AddScoped<
+    IWebPushDeliveryService,
+    WebPushDeliveryService>();
+
+builder.Services.AddScoped<
+    IWebPushDeliveryProcessor,
+    WebPushDeliveryProcessor>();
+
 builder.Services.AddHostedService<
     BookingExpirationBackgroundService>();
 
@@ -452,7 +627,22 @@ builder.Services.AddHostedService<
     NotificationDeliveryBackgroundService>();
 
 builder.Services.AddHostedService<
+    WebPushDeliveryBackgroundService>();
+
+builder.Services.AddHostedService<
     NotificationCleanupBackgroundService>();
+
+builder.Services.AddHostedService<
+    ChatAccessRevalidationBackgroundService>();
+
+builder.Services.AddHostedService<
+    ChatTypingCleanupBackgroundService>();
+
+builder.Services.AddHostedService<
+    ChatOutboxBackgroundService>();
+
+builder.Services.AddHostedService<
+    ChatCleanupBackgroundService>();
 
 builder.Services.AddMemoryCache();
 
@@ -503,11 +693,37 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+
+    MessagingRateLimitPolicies.Register(options);
 });
 
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>(
+        "Messaging:InitializeMemberships"))
+{
+    app.Logger.LogInformation(
+        "Starting Messaging membership initialization.");
+
+    await using var scope =
+        app.Services.CreateAsyncScope();
+
+    var initializationService =
+        scope.ServiceProvider
+            .GetRequiredService<
+                ChatMembershipInitializationService>();
+
+    var synchronizedBusinesses =
+        await initializationService.InitializeAsync(
+            app.Lifetime.ApplicationStopping);
+
+    app.Logger.LogInformation(
+        "Messaging membership initialization completed. " +
+        "Synchronized businesses: {BusinessCount}.",
+        synchronizedBusinesses);
+}
 
 if (firebaseOptions.Enabled)
 {
@@ -521,6 +737,31 @@ else
         "Firebase Cloud Messaging is disabled.");
 }
 
+if (firebaseOptions.Enabled)
+{
+    app.Logger.LogInformation(
+        "Firebase Admin SDK initialized for project {ProjectId}.",
+        firebaseOptions.ProjectId);
+}
+else
+{
+    app.Logger.LogInformation(
+        "Firebase Cloud Messaging is disabled.");
+}
+
+var webPushOptions =
+    app.Services
+        .GetRequiredService<IOptions<WebPushOptions>>()
+        .Value;
+
+app.Logger.LogInformation(
+    "Web Push is {State}.",
+    webPushOptions.Enabled
+        ? "enabled"
+        : "disabled");
+
+app.UseMiddleware<SecurityHeadersMiddleware>();
+
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
@@ -531,11 +772,14 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseRouting();
+
 app.UseCors(CorsPolicy);
+
+app.UseAuthentication();
 
 app.UseRateLimiter();
 
-app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health");
@@ -549,5 +793,15 @@ app.MapHub<NotificationHub>(
         options.CloseOnAuthenticationExpiration = true;
     })
     .RequireAuthorization();
+
+app.MapHub<ChatHub>(
+    "/hubs/chat",
+    options =>
+    {
+        options.CloseOnAuthenticationExpiration = true;
+    })
+    .RequireAuthorization()
+    .RequireRateLimiting(
+        MessagingRateLimitPolicies.HubConnect);
 
 app.Run();

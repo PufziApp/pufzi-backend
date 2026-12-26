@@ -8,5 +8,7 @@ public class AzureBlobStorageOptions
 
     public string PublicContainerName { get; init; } = "public";
 
+    public string PrivateContainerName { get; init; } = "chat-private";
+
     public string? PublicBaseUrl { get; init; }
 }

@@ -613,6 +613,27 @@ public class AuthService : IAuthService
                         nowUtc),
                 cancellationToken);
 
+        await _dbContext.WebPushSubscriptions
+            .Where(x =>
+                x.UserId == storedToken.UserId &&
+                x.SessionId == storedToken.SessionId &&
+                x.IsActive)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.IsActive,
+                        false)
+                    .SetProperty(
+                        x => x.DeactivatedAt,
+                        (DateTime?)nowUtc)
+                    .SetProperty(
+                        x => x.UpdatedAt,
+                        nowUtc)
+                    .SetProperty(
+                        x => x.RegistrationVersion,
+                        x => x.RegistrationVersion + 1),
+                cancellationToken);
+
         await transaction.CommitAsync(
             cancellationToken);
     }
@@ -799,6 +820,26 @@ public class AuthService : IAuthService
                     .SetProperty(
                         x => x.UpdatedAt,
                         nowUtc),
+                cancellationToken);
+
+        await _dbContext.WebPushSubscriptions
+            .Where(x =>
+                x.UserId == user.Id &&
+                x.IsActive)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        x => x.IsActive,
+                        false)
+                    .SetProperty(
+                        x => x.DeactivatedAt,
+                        (DateTime?)nowUtc)
+                    .SetProperty(
+                        x => x.UpdatedAt,
+                        nowUtc)
+                    .SetProperty(
+                        x => x.RegistrationVersion,
+                        x => x.RegistrationVersion + 1),
                 cancellationToken);
 
         await transaction.CommitAsync(
